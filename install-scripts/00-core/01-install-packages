@@ -139,6 +139,8 @@ dev_packages=(
     rust-analyzer
     codelldb-bin
     android-tools
+    sway
+    wtype
 )
 
 desktop_packages=(
