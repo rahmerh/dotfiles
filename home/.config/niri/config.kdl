@@ -34,7 +34,6 @@ spawn-sh-at-startup "~/.config/niri/scripts/spawn-after-tray discord --start-min
 spawn-at-startup "blueman-applet"
 
 spawn-sh-at-startup "~/.config/niri/scripts/set-peripheral-settings"
-spawn-sh-at-startup "~/.local/bin/theme-picker ui"
 
 binds {
     // The sky's launcher, in the applied theme's style.
