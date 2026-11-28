@@ -97,7 +97,7 @@ binds {
     Mod+Shift+G { expel-window-from-column; }
 
     Mod+C { center-column; }
-    Mod+D { spawn-sh "~/.config/niri/scripts/equalize-column-widths"; }
+    Mod+D repeat=false { spawn-sh "~/.local/bin/theme-picker stacks"; }
 }
 
 layer-rule {
