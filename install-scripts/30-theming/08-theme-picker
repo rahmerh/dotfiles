@@ -17,5 +17,6 @@ fi
 
 mkdir -p "$HOME/.local/bin"
 ln -sfn "$repo_dir/bin/theme-picker" "$HOME/.local/bin/theme-picker"
+ln -sfn "$repo_dir/bin/sky-sudo" "$HOME/.local/bin/sky-sudo"
 
 print_step Done
