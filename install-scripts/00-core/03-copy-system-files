@@ -47,6 +47,7 @@ cd system || exit 1
 copy_system_package sysctl
 copy_system_package sddm
 copy_system_package system-backup
+copy_system_package polkit
 
 # Unit files just changed on disk; reload here so this script is correct on its
 # own, not only when 10-system/02-enable-systemd-services happens to run later.

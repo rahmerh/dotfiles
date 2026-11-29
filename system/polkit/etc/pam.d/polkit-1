@@ -1,0 +1,13 @@
+#%PAM-1.0
+# polkit's password check: system-auth's, without pam_faillock, so a cancelled or mistyped polkit prompt
+# never counts toward locking the account. sudo, login and the lock screen keep faillock. Why: a polkit
+# agent can't end polkit's root helper before it checks, so every cancel counted as a failed login.
+-auth      [success=2 default=ignore]  pam_systemd_home.so
+auth       [success=1 default=bad]     pam_unix.so          try_first_pass nullok
+auth       requisite                   pam_deny.so
+auth       optional                    pam_permit.so
+auth       required                    pam_env.so
+
+account    include      system-auth
+password   include      system-auth
+session    include      system-auth
