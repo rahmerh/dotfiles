@@ -19,5 +19,6 @@ mkdir -p "$HOME/.local/bin"
 ln -sfn "$repo_dir/bin/theme-picker" "$HOME/.local/bin/theme-picker"
 ln -sfn "$repo_dir/bin/sky-sudo" "$HOME/.local/bin/sky-sudo"
 ln -sfn "$repo_dir/sky/services/askpass.sh" "$HOME/.local/bin/sky-askpass"
+ln -sfn "$repo_dir/sky/services/pinentry.sh" "$HOME/.local/bin/sky-pinentry"
 
 print_step Done
