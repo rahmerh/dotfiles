@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+
+. "$SCRIPT_DIR/../lib/print"
+
+# IM Fell English (SIL Open Font License, OFL.txt) and Homemade Apple (Apache 2.0, LICENSE.txt), the book
+# serif and the handwriting of theme-picker's Hearth theme. Not packaged for Arch or the AUR, so they ship
+# here. System-wide, so the SDDM login screen can use them too.
+assets="$SCRIPT_DIR/../assets/fonts"
+dest_root="/usr/local/share/fonts"
+
+changed=0
+for font in im-fell-english/IMFeENrm28P.ttf im-fell-english/IMFeENit28P.ttf homemade-apple/HomemadeApple-Regular.ttf; do
+    if ! cmp -s "$assets/$font" "$dest_root/$font"; then
+        sudo install -D --owner=root --group=root --mode=0644 "$assets/$font" "$dest_root/$font"
+        changed=1
+    fi
+done
+
+if [ "$changed" = 1 ]; then
+    sudo fc-cache -f "$dest_root/im-fell-english" "$dest_root/homemade-apple" > /dev/null
+fi
+
+print_step Done
