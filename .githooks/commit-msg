@@ -1,0 +1,22 @@
+#!/bin/sh
+# Rejects commit messages that don't follow Conventional Commits.
+subject=$(sed -n '/^[^#]/{p;q;}' "$1")
+
+case "$subject" in
+  'Merge '*|'Revert "'*|'fixup! '*|'squash! '*) exit 0 ;;
+esac
+
+pattern='^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\([a-z0-9-]+\))?!?: [^ ].*$'
+
+if ! printf '%s\n' "$subject" | grep -Eq "$pattern"; then
+  echo "commit-msg: subject is not a Conventional Commit:" >&2
+  echo "  $subject" >&2
+  echo "Expected: <type>[(scope)][!]: <description>" >&2
+  echo "Types: build chore ci docs feat fix perf refactor revert style test" >&2
+  exit 1
+fi
+
+if [ "${#subject}" -gt 72 ]; then
+  echo "commit-msg: subject is longer than 72 characters" >&2
+  exit 1
+fi
