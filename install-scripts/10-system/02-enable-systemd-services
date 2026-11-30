@@ -25,8 +25,8 @@ if ! systemctl --user is-enabled --quiet proton-pass-sync.timer; then
     systemctl --user enable --now proton-pass-sync.timer
 fi
 
-if ! systemctl --user is-enabled --quiet trash-prune.timer; then
-    systemctl --user enable --now trash-prune.timer
+if ! systemctl --user is-enabled --quiet housekeeping.timer; then
+    systemctl --user enable --now housekeeping.timer
 fi
 
 if mt_is_desktop; then

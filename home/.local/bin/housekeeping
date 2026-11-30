@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+
+# Daily cleanup, run by housekeeping.timer:
+# - trash-prune: wipes old trash and caps its size;
+# - yay build directories in ~/.cache/yay for packages that are no longer installed go to the trash
+#   (trash-prune wipes them a week later).
+# Pacman's own cache is pruned by the system paccache.timer (needs root). Orphan packages are never
+# removed here; list them with `pacman -Qdtq` and decide by hand.
+
+set -uo pipefail
+shopt -s nullglob
+
+"$HOME/.local/bin/trash-prune" || echo "housekeeping: trash-prune failed (exit $?)" >&2
+
+yay_cache="${XDG_CACHE_HOME:-$HOME/.cache}/yay"
+for dir in "$yay_cache"/*/; do
+    name=$(basename "$dir")
+    pacman -Q -- "$name" >/dev/null 2>&1 && continue
+    if trash-put -- "$dir"; then
+        echo "housekeeping: trashed yay build dir for uninstalled package $name"
+    else
+        echo "housekeeping: could not trash yay build dir $dir (trash-put failed)" >&2
+    fi
+done

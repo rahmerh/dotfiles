@@ -1,10 +1,10 @@
 [Unit]
-Description=Prune the trash daily
+Description=Run housekeeping daily
 
 [Timer]
 OnCalendar=daily
 Persistent=true
-Unit=trash-prune.service
+Unit=housekeeping.service
 
 [Install]
 WantedBy=timers.target

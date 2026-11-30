@@ -1,0 +1,6 @@
+[Unit]
+Description=Daily housekeeping: prune the trash and stale yay build directories
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/housekeeping
