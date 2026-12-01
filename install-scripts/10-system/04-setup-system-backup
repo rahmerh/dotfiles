@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 
+set -o pipefail
+
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 
 . "$SCRIPT_DIR/../lib/print"
@@ -8,6 +10,113 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 backup_dir="/var/lib/backup-system"
 conf_file="$backup_dir/config"
 backup_key_path="/root/.ssh/backup-system"
+
+nas="bas@192.168.178.81"
+backups_root="/volume1/backups/bas"
+# Each machine mirrors into its own folder: the backup runs with --delete, so two machines
+# sharing one folder would wipe each other's backup.
+destination="$nas:$backups_root/$(hostname)"
+
+# Never restored: secrets, which are asked for one by one (knowledge-hub setup.md), and this repo.
+restore_excludes=(
+    /dotfiles/
+    "/.claude-auth*"
+    /.ssh/
+    /.gnupg/
+    /.password-store/
+    /.local/share/keyrings/
+    /.local/share/proton-pass-cli/
+    /.local/share/protonmail/
+    /.config/gh/
+    "/projects/**/.env"
+    "/projects/**/.env.*"
+)
+
+nas_ssh() {
+    sudo ssh -i "$backup_key_path" -o BatchMode=yes "$nas" "$@"
+}
+
+ensure_backup_key() {
+    if sudo test -e "$backup_key_path" || sudo test -e "$backup_key_path.pub"; then
+        return 0
+    fi
+
+    print_step "Generating backup SSH key: $backup_key_path"
+    sudo install --directory --owner=root --group=root --mode=0700 /root/.ssh
+    sudo ssh-keygen -t ed25519 -a 64 -N "" -f "$backup_key_path" || return 1
+
+    print_step "Allowing the key on the NAS ($nas)"
+    sudo ssh-copy-id -i "$backup_key_path.pub" "$nas"
+}
+
+restore_backup() {
+    local hosts host leave_out entry code
+    local excludes=()
+
+    if ! ensure_backup_key; then
+        print_error "Restore: could not set up the backup SSH key for $nas"
+        return 1
+    fi
+
+    # A home mirror is any folder under the backups root with a .config dir in it.
+    if ! hosts="$(nas_ssh "ls -d $backups_root/*/.config" | sed "s|^$backups_root/||; s|/.config$||")"; then
+        print_error "Restore: could not list $backups_root on $nas over SSH"
+        return 1
+    fi
+    if [[ -z "$hosts" ]]; then
+        print_error "Restore: no home mirrors (folders with .config) in $nas:$backups_root"
+        return 1
+    fi
+
+    host="$(gum choose --header="Restore from which machine's backup?" $hosts)" || return 1
+
+    leave_out="$(nas_ssh "ls -A $backups_root/$host" \
+        | gum choose --no-limit --header="Leave anything out? (space picks, enter goes on)")"
+    while IFS= read -r entry; do
+        [[ -n "$entry" ]] && excludes+=("--exclude=/$entry")
+    done <<<"$leave_out"
+    for entry in "${restore_excludes[@]}"; do
+        excludes+=("--exclude=$entry")
+    done
+
+    print_step "Restoring $nas:$backups_root/$host/ into $HOME/ (adds and overwrites, deletes nothing)"
+    sudo rsync -aH --info=progress2 \
+        --chown="$(id -un):$(id -gn)" \
+        -e "ssh -i $backup_key_path -o BatchMode=yes" \
+        "${excludes[@]}" \
+        "$nas:$backups_root/$host/" "$HOME/"
+    code=$?
+    # 23/24: some files could not be read or vanished on the NAS; the rest was restored.
+    if (( code != 0 && code != 23 && code != 24 )); then
+        print_error "Restore: rsync from $nas:$backups_root/$host/ failed with exit code $code (see rsync's message above)"
+        return 1
+    fi
+    if (( code != 0 )); then
+        print_warning "Restore: rsync exit code $code, some files were not restored (listed above)"
+    fi
+
+    # Excluding .env* also skips tracked files like .env.example: put those back from git.
+    for entry in "$HOME"/projects/*/; do
+        [[ -d "$entry/.git" ]] || continue
+        git -C "$entry" ls-files -dz | xargs -0 -r git -C "$entry" checkout --
+    done
+
+    prefs_set backup_restore "$host $(date +%F)"
+    print_step "Restored from $host"
+}
+
+# One-time restore, before the backup timer exists: a machine replacing one under the same name
+# would otherwise mirror its near-empty home over the backup it should restore from.
+if [[ -z "$(prefs_get backup_restore)" ]]; then
+    if gum confirm "Restore your data from a backup on the NAS (once)?"; then
+        if ! restore_backup; then
+            print_error "Restore did not finish; run ./apply again to retry"
+            exit 1
+        fi
+    else
+        prefs_set backup_restore skipped
+    fi
+fi
 
 if sudo test -f "$conf_file" \
     && sudo test -f "$backup_key_path" \
@@ -24,57 +133,24 @@ fi
 
 print_step "Configuring backup system"
 
-if sudo test -e "$backup_key_path" || sudo test -e "$backup_key_path.pub"; then
-    print_step "Backup SSH key found, not generating dedicated key"
-else
-    print_step "Generating backup SSH key: $backup_key_path"
-
-    sudo install --directory --owner=root --group=root --mode=0700 /root/.ssh
-    sudo ssh-keygen -t ed25519 -a 64 -N "" -f "$backup_key_path"
-
-    backup_target="$(gum input --prompt="Backup SSH target for ssh-copy-id (user@host): ")"
-    if [[ -z "$backup_target" ]]; then
-        print_error "Backup SSH target is required"
-        exit 1
-    fi
-
-    sudo ssh-copy-id -i "$backup_key_path.pub" "$backup_target"
+if ! ensure_backup_key; then
+    print_error "Could not set up the backup SSH key for $nas"
+    exit 1
 fi
 
 if sudo test -f "$conf_file"; then
     print_step "Backup config found, not creating default"
 else
-    print_step "Creating backup config: $conf_file"
+    print_step "Creating backup config: $conf_file (backups go to $destination)"
 
     sudo install --directory --owner=root --group=root --mode=0755 "$backup_dir"
-
-    # Each machine mirrors into its own folder: the backup runs with --delete, so two machines
-    # sharing one folder would wipe each other's backup.
-    default_destination="bas@192.168.178.81:/volume1/backups/bas/$(hostname)"
-    destination="$(gum input \
-        --prompt="Backup destination: " \
-        --placeholder="$default_destination" \
-        --value="$default_destination")"
-    if [[ -z "$destination" ]]; then
-        print_error "Backup destination is required"
-        exit 1
-    fi
-
-    backup_dirs="$(gum input \
-        --prompt="Backup directories: " \
-        --placeholder="$HOME/" \
-        --value="$HOME/")"
-    if [[ -z "$backup_dirs" ]]; then
-        print_error "Backup directories are required"
-        exit 1
-    fi
 
     excludes="/.cache:/.local/share/Trash"
 
     temp_file="$(mktemp)"
     {
         printf 'DESTINATION=%q\n' "$destination"
-        printf 'BACKUP_DIRS=%q\n' "$backup_dirs"
+        printf 'BACKUP_DIRS=%q\n' "$HOME/"
         printf 'SSH_KEY_FILE=%q\n' "$backup_key_path"
         printf 'EXCLUDES=%q\n' "$excludes"
     } > "$temp_file"
