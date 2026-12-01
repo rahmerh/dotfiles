@@ -9,10 +9,10 @@ title="Backups"
 backup_excludes=(
     /.cache /.local/share/Trash /projects /.local/share/Steam /.claude-auth /.rustup/toolchains
     /.dotnet/tools /.nuget/packages /.local/share/imagegen/models /.config/.android/avd /Android/Sdk
-    /.local/wine/packages /.local/share/PrismLauncher/assets /.local/share/PrismLauncher/libraries
+    /.local/share/PrismLauncher/assets /.local/share/PrismLauncher/libraries
     /.local/share/PrismLauncher/java /.config/chromium-headless /.local/share/protonmail
     /.local/share/proton-pass-cli /.config/gh "/.claude/projects/*/*.jsonl"
-    "/.claude/projects/*/*-*-*-*-*/" /.wine
+    "/.claude/projects/*/*-*-*-*-*/"
 )
 
 ask() {

@@ -91,7 +91,6 @@ short terminals. Ctrl-C sends INT, then TERM, to the running step's process tree
   because Arch doesn't support partial upgrades.
 - AUR diffs aren't reviewed during a run (it must be hands-off); they're in the packages log.
 - Tray-icon patches are pacman hooks, so app updates don't undo them between runs.
-- No wine apps (ModOrganizer): their installers are click-through GUIs that would hang a hands-off run.
 - Firefox extensions are installed by policy, so they work before a profile exists.
 
 See `docs/problems.md` for errors met before.

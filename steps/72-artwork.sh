@@ -11,12 +11,6 @@ run() {
         put_user_file "$file" "$HOME/Pictures/wallpapers/${file##*/}"
     done
 
-    if [[ ! -f $HOME/Pictures/icons/nexusmods.png ]]; then
-        curl -fLsS "https://www.google.com/s2/favicons?sz=256&domain=nexusmods.com" \
-            -o "$HOME/Pictures/icons/nexusmods.png"
-        changed "downloaded the Nexus Mods icon"
-    fi
-
     if ((CHANGES > before)) && [[ -f $icons/index.theme ]]; then
         gtk-update-icon-cache -q "$icons" || true
     fi

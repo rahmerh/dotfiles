@@ -11,7 +11,7 @@ repo_and_aur=(
     croc zsa-udev
 
     # Media and files
-    7zip wine winetricks imagemagick ffmpeg bc pastel xmlstarlet wl-clipboard wf-recorder wl-mirror
+    7zip imagemagick ffmpeg bc pastel xmlstarlet wl-clipboard wf-recorder wl-mirror
     pipewire-pulse wireplumber wiremix playerctl libnotify mpv
 
     # Apps
