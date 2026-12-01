@@ -34,8 +34,8 @@ Code: `apply` (runner), `lib/` (UI, step helpers), `steps/` (one file per step),
 (questions, asked before the run), `applies()` (false: left out on this machine) and `critical=1` (a
 failure stops the rest). Helpers in `lib/step.sh`: `say` (current activity), `changed`, `note`
 (shown after the run), `skip <reason>`, `fail <reason>`, `live <cmd>` (shows its latest output line;
-fails with the command and its last line), `put_file` (root file, only when content or mode differs),
-`put_user_file`, `enable_unit [--user] [--boot]`, `link`, `clone`, `terminal_begin/end` +
+fails with the command and its last line), `put_file` (root file, only when content or mode differs; the log keeps the old mode and a diff),
+`put_user_file` (also logs a diff), `enable_unit [--user] [--boot]`, `link`, `clone`, `terminal_begin/end` +
 `on_terminal <cmd>` (recorded into the log with `script`), `stamp_matches/stamp_set`.
 - A step's result: failed (non-zero exit), skipped (`skip`), changed (any `changed`), else up to date.
   Every change must go through a check first, so a second run reports "up to date".
@@ -53,7 +53,7 @@ fails with the command and its last line), `put_file` (root file, only when cont
 | 30-dotfiles | stow `home/` (real files in the way are removed, their diff logged), stale links removed, yazi plugins |
 | 32-system-files | `system/<group>/<path>` → `/<path>` as root; daemon-reload, sysctl load |
 | 34-account | groups (plugdev docker libvirt input), bash as login shell |
-| 36-git | git name/email (asked), pull.rebase, dotfiles remote over SSH, `.githooks` |
+| 36-git | git identity only where git has none (asked; an existing ~/.gitconfig identity is never replaced), pull.rebase, dotfiles remote over SSH, `.githooks` |
 | 40-services | sddm (at boot), docker, ufw, bluetooth (laptop), user timers, openrgb (desktop), NVIDIA docker runtime |
 | 42-firewall | ufw: deny in, allow out, deny routed, logging low, on |
 | 44-backups | if asked: NAS key, `/var/lib/backup-system/config`, backup timer + notifier |

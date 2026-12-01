@@ -120,6 +120,11 @@ put_file() {
         && [[ $(sudo stat -c %a "$dst") == "${mode#0}" ]]; then
         return 0
     fi
+    # The log keeps what is replaced: the old mode, and how the content differed.
+    if sudo test -f "$dst"; then
+        printf 'replacing %s (mode %s, wanted %s):\n' "$dst" "$(sudo stat -c %a "$dst")" "${mode#0}"
+        sudo diff -u --label "$dst (was)" --label "$dst (now)" "$dst" "$src" || true
+    fi
     dir="$(dirname "$dst")"
     sudo install -d -o root -g root -m 0755 "$dir"
     tmp="$dir/.${dst##*/}.dotfiles-new"
@@ -132,6 +137,10 @@ put_file() {
 put_user_file() {
     if cmp -s "$1" "$2"; then
         return 0
+    fi
+    if [[ -f $2 ]]; then
+        printf 'replacing %s:\n' "$2"
+        diff -u --label "$2 (was)" --label "$2 (now)" "$2" "$1" || true
     fi
     install -D -m 0644 -T "$1" "$2"
     changed "${2/#$HOME/\~}"
