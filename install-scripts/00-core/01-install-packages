@@ -118,6 +118,7 @@ font_packages=(
 
 dev_packages=(
     claude-code
+    uv
     bun
     bash-language-server
     shfmt
@@ -210,6 +211,28 @@ cargo install cargo-edit
 cargo install sax
 cargo install --git https://github.com/webstonehq/tuxedo
 cargo install reel-tui
+
+print_step "Installing Python versions"
+
+# Projects pin these; uv also links python3.12/python3.13 into ~/.local/bin.
+uv python install 3.12 3.13
+
+print_step "Installing seconv"
+
+# Subtitle converter used by reel-tui (needs 5.1.0+). Not packaged, so from the SubtitleEdit release.
+seconv_version=5.1.0
+seconv_dir="$HOME/.local/share/seconv"
+
+if [[ "$(cat "$seconv_dir/.version" 2>/dev/null)" != "$seconv_version" ]]; then
+    mkdir -p "$seconv_dir" "$HOME/.local/bin"
+    if ! curl -fsSL "https://github.com/SubtitleEdit/subtitleedit/releases/download/v$seconv_version/SeConv-Linux-x64.tar.gz" | tar xz -C "$seconv_dir"; then
+        print_error "Could not download or unpack seconv $seconv_version"
+        exit 1
+    fi
+    echo "$seconv_version" >"$seconv_dir/.version"
+fi
+
+ln -sfn "$seconv_dir/seconv" "$HOME/.local/bin/seconv"
 
 print_step "Installing apps in wine"
 
