@@ -13,3 +13,7 @@ home/.config/yazi/plugins
 # Python bytecode from local scripts
 __pycache__/
 *.pyc
+
+# Notes for local Claude sessions, not for the public repo
+INBOX.md
+BACKLOG.md
