@@ -48,10 +48,13 @@ else
 
     sudo install --directory --owner=root --group=root --mode=0755 "$backup_dir"
 
+    # Each machine mirrors into its own folder: the backup runs with --delete, so two machines
+    # sharing one folder would wipe each other's backup.
+    default_destination="bas@192.168.178.81:/volume1/backups/bas/$(hostname)"
     destination="$(gum input \
         --prompt="Backup destination: " \
-        --placeholder="backup-host:/srv/backups/system" \
-        --value="backup-host:/srv/backups/system")"
+        --placeholder="$default_destination" \
+        --value="$default_destination")"
     if [[ -z "$destination" ]]; then
         print_error "Backup destination is required"
         exit 1
