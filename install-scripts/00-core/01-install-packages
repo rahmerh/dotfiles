@@ -15,7 +15,10 @@ if ! command -v yay &>/dev/null; then
 
     cd "$temp_dir" || exit 1
 
-    makepkg -si
+    if ! makepkg -si --noconfirm; then
+        print_error "Could not build and install yay"
+        exit 1
+    fi
 
     yay -Y --gendb --noconfirm
     yay -Y --devel --save --noconfirm
@@ -172,7 +175,7 @@ else
 fi
 
 print_step "Installing/updating packages"
-yay -Syu --needed \
+if ! yay -Syu --needed \
     --devel \
     --diffmenu \
     --answerdiff All \
@@ -184,7 +187,10 @@ yay -Syu --needed \
     "${font_packages[@]}" \
     "${dev_packages[@]}" \
     "${wm_packages[@]}" \
-    "${mt_packages[@]}"
+    "${mt_packages[@]}"; then
+    print_error "Could not install packages"
+    exit 1
+fi
 
 print_step "Configuring rustup"
 

@@ -35,7 +35,10 @@ force_stow() {
     done
 
     print_step "Stowing $package"
-    stow --no-folding --target="$target" "$package"
+    if ! stow --no-folding --target="$target" "$package"; then
+        print_error "Could not stow $package"
+        exit 1
+    fi
 }
 
 force_stow "$HOME" home
