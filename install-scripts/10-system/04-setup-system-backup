@@ -145,7 +145,8 @@ else
 
     sudo install --directory --owner=root --group=root --mode=0755 "$backup_dir"
 
-    excludes="/.cache:/.local/share/Trash"
+    # Projects live in git (git-ignored files are expendable); Steam games and saves come back from Steam.
+    excludes="/.cache:/.local/share/Trash:/projects:/.local/share/Steam:/.claude-auth"
 
     temp_file="$(mktemp)"
     {
