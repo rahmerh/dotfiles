@@ -2,17 +2,20 @@ title="Git"
 
 ssh_remote="git@github.com:rahmerh/dotfiles.git"
 
+# The git identity is git's own: apply only sets one on a machine that has none, and never replaces
+# what's in ~/.gitconfig (that's where it gets changed, e.g. to GitHub's noreply address).
 ask() {
-    if ! pref git_user_name >/dev/null; then
-        ui_input "Your name for git commits" "$(git config --global --get user.name || true)" || return 1
+    local key pref_key question
+    for key in user.name user.email; do
+        git config --global --get "$key" >/dev/null && continue
+        pref_key="git_${key/./_}"
+        pref "$pref_key" >/dev/null && continue
+        question="Your name for git commits"
+        [[ $key == user.email ]] && question="Your email for git commits"
+        ui_input "$question" || return 1
         [[ -n $REPLY ]] || return 1
-        pref_set git_user_name "$REPLY"
-    fi
-    if ! pref git_user_email >/dev/null; then
-        ui_input "Your email for git commits" "$(git config --global --get user.email || true)" || return 1
-        [[ -n $REPLY ]] || return 1
-        pref_set git_user_email "$REPLY"
-    fi
+        pref_set "$pref_key" "$REPLY"
+    done
 }
 
 # git_set <key> <value>: sets a global git setting that differs.
@@ -24,8 +27,12 @@ git_set() {
 }
 
 run() {
-    git_set user.name "$(pref git_user_name)"
-    git_set user.email "$(pref git_user_email)"
+    local key
+    for key in user.name user.email; do
+        if ! git config --global --get "$key" >/dev/null; then
+            git_set "$key" "$(pref "git_${key/./_}")"
+        fi
+    done
     git_set pull.rebase true
     git_set init.defaultBranch main
 
