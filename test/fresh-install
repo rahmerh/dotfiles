@@ -1,0 +1,158 @@
+#!/usr/bin/env bash
+
+# Runs ./apply on a fresh CachyOS install in a throwaway systemd container, to catch what breaks
+# on a new machine. It runs this working tree, uncommitted changes included, unattended:
+# prompts are answered through a seeded .prefs, yay and pacman prompts get their default (as if
+# Enter was pressed), and gum prompts without a terminal answer no (no Proton Pass login).
+#
+#   test/fresh-install [--desktop] [--no-ssh-agent] [--keep]
+#
+#   --desktop       test the desktop setup instead of the laptop one
+#   --no-ssh-agent  don't share this session's SSH agent; private repo clones will then fail
+#   --keep          leave the container running afterwards (docker exec -it <name> bash)
+#
+# Not testable in a container: the graphical session (SDDM, niri), the keyring pass-cli keeps its
+# session in, and anything needing hardware. The container is not privileged: /proc/sys stays
+# read-only, so package hooks that apply sysctl settings cannot reach the host.
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+REPO_DIR="$SCRIPT_DIR/.."
+
+. "$REPO_DIR/install-scripts/lib/print"
+
+image="cachyos/cachyos-v3:latest"
+container="dotfiles-fresh-install-$$"
+cache_volume="dotfiles-fresh-install-pkg-cache"
+user="$USER"
+uid="$(id -u)"
+machine_type=laptop
+share_agent=1
+keep=0
+
+while (($#)); do
+    case "$1" in
+        --desktop) machine_type=desktop ;;
+        --no-ssh-agent) share_agent=0 ;;
+        --keep) keep=1 ;;
+        *)
+            print_error "Unknown option: $1"
+            exit 2
+            ;;
+    esac
+    shift
+done
+
+log_dir="${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles-fresh-install"
+log_file="$log_dir/$(date +%F-%H%M%S)-$machine_type.log"
+mkdir -p "$log_dir"
+
+# shellcheck disable=SC2329 # invoked by the EXIT trap
+cleanup() {
+    if ((keep)); then
+        print_step "Container kept: docker exec -it --user $user $container bash"
+    else
+        docker rm --force "$container" >/dev/null 2>&1 || true
+    fi
+}
+trap cleanup EXIT
+
+run_args=(
+    --detach
+    --name "$container"
+    --hostname fresh-install
+    --cgroupns=private
+    --tmpfs /run
+    --tmpfs /run/lock
+    --cap-add SYS_ADMIN
+    --cap-add NET_ADMIN
+    --volume "$cache_volume:/var/cache/pacman/pkg"
+)
+
+# Packages this machine already downloaded; pacman reads them from here before downloading.
+if [[ -d /var/cache/pacman/pkg ]]; then
+    run_args+=(--volume /var/cache/pacman/pkg:/var/cache/pacman/host:ro)
+fi
+
+agent_env=()
+if ((share_agent)); then
+    if [[ ! -S ${SSH_AUTH_SOCK-} ]]; then
+        print_error "No SSH agent to share (SSH_AUTH_SOCK); pass --no-ssh-agent to test without one"
+        exit 1
+    fi
+    run_args+=(--volume "$SSH_AUTH_SOCK:/run/host-ssh-agent.sock")
+    agent_env=(--env SSH_AUTH_SOCK=/run/host-ssh-agent.sock)
+fi
+
+print_step "Starting a fresh $machine_type container ($image)"
+docker pull --quiet "$image" >/dev/null
+# systemd needs a writable cgroup tree; in its own cgroup namespace that is only its own subtree.
+docker run "${run_args[@]}" "$image" \
+    bash -c 'mount -o remount,rw /sys/fs/cgroup && exec /usr/lib/systemd/systemd' >/dev/null
+
+docker exec --interactive "$container" bash -s -- "$user" "$uid" <<'EOF'
+set -euo pipefail
+user="$1"
+uid="$2"
+
+until systemctl is-system-running --quiet --wait 2>/dev/null \
+    || [[ $(systemctl is-system-running 2>/dev/null) == degraded ]]; do
+    sleep 1
+done
+
+sed -i 's|^#\?CacheDir.*|CacheDir = /var/cache/pacman/pkg/ /var/cache/pacman/host/|' /etc/pacman.conf
+pacman -Syu --noconfirm --needed sudo >/dev/null
+
+useradd --create-home --uid "$uid" --groups wheel "$user"
+printf '%s ALL=(ALL:ALL) NOPASSWD: ALL\n' "$user" >/etc/sudoers.d/fresh-install
+chmod 440 /etc/sudoers.d/fresh-install
+
+# The user manager (systemctl --user, the session bus) runs as if the user were logged in.
+loginctl enable-linger "$user"
+until [[ -S /run/user/$uid/bus ]]; do
+    sleep 1
+done
+EOF
+
+# This working tree as it is, uncommitted changes included; git-ignored files (.prefs) left out.
+# Its remote goes back to https, as on a machine that just cloned it without SSH keys.
+print_step "Copying the working tree"
+{
+    git -C "$REPO_DIR" ls-files -z --cached --others --exclude-standard
+    printf '.git\0'
+} | tar --create --directory="$REPO_DIR" --null --files-from=- \
+    | docker exec --interactive --user "$user" "$container" bash -c '
+        mkdir -p ~/dotfiles
+        tar --extract --directory ~/dotfiles
+        git -C ~/dotfiles remote set-url origin https://github.com/rahmerh/dotfiles.git'
+
+docker exec --interactive --user "$user" "$container" bash -c 'cat >~/dotfiles/.prefs' <<EOF
+machine_type=$machine_type
+git_user_name=fresh-install
+git_user_email=fresh-install@example.invalid
+firefox_homepage_url=about:blank
+backup_restore=skipped
+backup_system_enabled=false
+EOF
+
+# A login shell, so PATH and the rest come from the profile as in a terminal.
+print_step "Running apply (log: $log_file)"
+status=0
+docker exec \
+    --interactive \
+    --user "$user" \
+    --workdir "/home/$user/dotfiles" \
+    --env "HOME=/home/$user" \
+    --env "XDG_RUNTIME_DIR=/run/user/$uid" \
+    --env "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$uid/bus" \
+    "${agent_env[@]}" \
+    "$container" bash --login -c ./apply < <(yes '') 2>&1 | tee "$log_file" || status=$?
+
+if ((status == 0)); then
+    print_step "apply finished on a fresh $machine_type"
+else
+    print_error "apply failed on a fresh $machine_type ($status); log: $log_file"
+fi
+
+exit "$status"
