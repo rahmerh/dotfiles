@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+
+. "$SCRIPT_DIR/../lib/print"
+
+# The knowledge hub holds the rest of the machine setup: start `claude` in it and ask it to set up
+# this machine (its setup.md clones the projects and installs what dotfiles don't).
+repo_dir="$HOME/projects/knowledge-hub"
+
+if [[ ! -d "$repo_dir/.git" ]]; then
+    print_step "Cloning knowledge-hub"
+    # Private repo: cloned over SSH (the proton-pass SSH agent is enabled in 10-system).
+    if ! git clone git@github.com:rahmerh/knowledge-hub.git "$repo_dir"; then
+        print_error "Could not clone knowledge-hub; is the Proton Pass SSH agent unlocked?"
+        exit 1
+    fi
+fi
+
+git -C "$repo_dir" config core.hooksPath .githooks
+
+print_step "Next: cd $repo_dir && claude, then ask it to set up this machine"
