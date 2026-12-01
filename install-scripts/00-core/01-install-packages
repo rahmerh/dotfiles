@@ -130,6 +130,7 @@ dev_packages=(
     vscode-json-languageserver
     cspell-lsp
     shellcheck
+    python-pytest
     qt5-tools
     luarocks
     lua-language-server
