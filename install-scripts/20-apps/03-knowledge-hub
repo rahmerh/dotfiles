@@ -12,7 +12,7 @@ if [[ ! -d "$repo_dir/.git" ]]; then
     print_step "Cloning knowledge-hub"
     # Private repo: cloned over SSH (the proton-pass SSH agent is enabled in 10-system).
     if ! git clone git@github.com:rahmerh/knowledge-hub.git "$repo_dir"; then
-        print_error "Could not clone knowledge-hub; is the Proton Pass SSH agent unlocked?"
+        print_error "Could not clone knowledge-hub over SSH; check: ssh -T git@github.com"
         exit 1
     fi
 fi
