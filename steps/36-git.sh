@@ -33,6 +33,8 @@ run() {
             git_set "$key" "$(pref "git_${key/./_}")"
         fi
     done
+    # No commits with an email git made up from the username and hostname.
+    git_set user.useConfigOnly true
     git_set pull.rebase true
     git_set init.defaultBranch main
 

@@ -53,7 +53,7 @@ fails with the command and its last line), `put_file` (root file, only when cont
 | 30-dotfiles | stow `home/` (real files in the way are removed, their diff logged), stale links removed, yazi plugins |
 | 32-system-files | `system/<group>/<path>` → `/<path>` as root; daemon-reload, sysctl load |
 | 34-account | groups (plugdev docker libvirt input), bash as login shell |
-| 36-git | git identity only where git has none (asked; an existing ~/.gitconfig identity is never replaced), pull.rebase, dotfiles remote over SSH, `.githooks` |
+| 36-git | git identity only where git has none (asked; an existing ~/.gitconfig identity is never replaced), user.useConfigOnly, pull.rebase, dotfiles remote over SSH, `.githooks` |
 | 40-services | sddm (at boot), docker, ufw, bluetooth (laptop), user timers, openrgb (desktop), NVIDIA docker runtime |
 | 42-firewall | ufw: deny in, allow out, deny routed, logging low, on |
 | 44-backups | if asked: NAS key, `/var/lib/backup-system/config`, backup timer + notifier |
