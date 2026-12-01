@@ -91,6 +91,8 @@ IFS=":" read -r -a sources <<<"$BACKUP_DIRS"
 rsync_args=(
     -a
     --delete
+    # Excluded paths are deleted from the mirror too, so a new exclude cleans up after itself.
+    --delete-excluded
     --timeout="$RSYNC_TIMEOUT"
     --info=stats2
     --no-group
