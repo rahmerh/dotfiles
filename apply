@@ -1,64 +1,479 @@
 #!/usr/bin/env bash
+# Sets up this machine from a fresh Arch-based install, and keeps it set up: safe to run again any
+# time, doing only what isn't done yet. See ./apply --help.
 
-SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+set -uo pipefail
+shopt -s nullglob extglob
 
-# Installers resolve repo paths (home/, system/) relative to the working directory.
-cd "$SCRIPT_DIR" || exit 1
+REPO="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles"
+USER="${USER:-$(id -un)}"
+export USER
+RUNS_KEPT=10
 
-. "$SCRIPT_DIR/install-scripts/lib/print"
-. "$SCRIPT_DIR/install-scripts/lib/prefs"
+. "$REPO/lib/prefs.sh"
+. "$REPO/lib/ui.sh"
 
-shopt -s nullglob globstar
+usage() {
+    cat <<EOF
+Usage: ./apply [--upgrade] [step...]
 
-if ! command -v gum &>/dev/null; then
-    sudo pacman -S --needed --noconfirm gum
+Sets up this machine: packages, dotfiles, system files, services and looks. Asks its questions
+first (answers are kept in .prefs), then runs every step without needing you, except where a step
+has to hand you the terminal (a login). Running it again only does what isn't done yet.
+
+  --upgrade    also upgrade the system, Rust toolchains, cargo tools and Firefox's theme
+  step...      run only steps whose name contains one of these words (e.g. ./apply firefox)
+
+Steps live in steps/. Logs of the last $RUNS_KEPT runs: $STATE_DIR/runs/ (latest -> newest).
+EOF
+}
+
+UPGRADE=0
+FILTERS=()
+for arg; do
+    case $arg in
+        -h | --help)
+            usage
+            exit 0
+            ;;
+        --upgrade) UPGRADE=1 ;;
+        -*)
+            printf 'Unknown option: %s (see ./apply --help)\n' "$arg" >&2
+            exit 2
+            ;;
+        *) FILTERS+=("$arg") ;;
+    esac
+done
+
+if [[ $(locale charmap 2>/dev/null) != UTF-8 ]] && locale -a 2>/dev/null | grep -qix 'c.utf-\?8'; then
+    export LC_CTYPE=C.UTF-8
 fi
 
-sudo -v || exit 1
+# ---------------------------------------------------------------------------------------------------
+# Logs: one folder per run, holding apply.log and a log per step. The newest $RUNS_KEPT are kept.
 
-prefs_prompt_choose machine_type "Is this a desktop or laptop?" desktop laptop >/dev/null
+RUNS_DIR="$STATE_DIR/runs"
+printf -v RUN_ID '%(%Y-%m-%d_%H-%M-%S)T' -1
+RUN_DIR="$RUNS_DIR/$RUN_ID"
+mkdir -p "$RUN_DIR/.status"
+ln -sfnT "$RUN_ID" "$RUNS_DIR/latest"
 
-scripts=()
-invalid=0
-for file in install-scripts/**/*; do
-    [[ -f $file ]] || continue
-    [[ $file == *"/lib/"* ]] && continue
-    [[ $file == *"/assets/"* ]] && continue
+runs=("$RUNS_DIR"/20*/)
+for ((i = 0; i < ${#runs[@]} - RUNS_KEPT; i++)); do
+    rm -rf -- "${runs[i]}"
+done
 
+exec {LOG}>>"$RUN_DIR/apply.log"
+
+log() {
+    printf '%(%H:%M:%S)T %s\n' -1 "$*" >&"$LOG"
+}
+
+ui_init
+
+log "apply started: $0 $*"
+{
+    printf 'host: %s, user: %s (uid %s), kernel: %s\n' "$HOSTNAME" "$USER" "$UID" "$(uname -r)"
+    printf 'os: %s\n' "$(. /etc/os-release && printf '%s' "${PRETTY_NAME:-$NAME}")"
+    printf 'bash: %s, TERM: %s, COLORTERM: %s, ui: %s (%s colours, %sx%s)\n' \
+        "$BASH_VERSION" "${TERM:-}" "${COLORTERM:-}" "$UI_MODE" "$UI_DEPTH" "$UI_COLS" "$UI_ROWS"
+    printf 'session: XDG_SESSION_TYPE=%s WAYLAND_DISPLAY=%s DISPLAY=%s\n' \
+        "${XDG_SESSION_TYPE:-}" "${WAYLAND_DISPLAY:-}" "${DISPLAY:-}"
+    printf 'repo: %s at %s\n' "$REPO" "$(git -C "$REPO" rev-parse --short HEAD 2>&1)"
+    git -C "$REPO" status --short 2>&1 | sed 's/^/  /'
+    printf 'prefs:\n'
+    [[ -f $PREFS_FILE ]] && sed 's/^/  /' "$PREFS_FILE"
+} >&"$LOG"
+
+# ---------------------------------------------------------------------------------------------------
+# Steps. Each steps/NN-name.sh sets title=, and defines run(); optionally ask() (questions, asked
+# before the run), applies() (false: the step is left out on this machine) and critical=1 (a failure
+# stops the run, because the steps after it depend on it).
+
+load_step() {
+    title='' critical=0
+    unset -f run ask applies
+    . "$REPO/lib/step.sh"
+    . "$1"
+}
+
+STEP_FILES=()
+for file in "$REPO"/steps/[0-9][0-9]-*.sh; do
+    if ((${#FILTERS[@]})); then
+        match=0
+        for filter in "${FILTERS[@]}"; do
+            [[ ${file##*/} == *"$filter"* ]] && match=1
+        done
+        ((match)) || continue
+    fi
+    STEP_FILES+=("$file")
+done
+
+if ((${#STEP_FILES[@]} == 0)); then
+    ui_error "No steps match: ${FILTERS[*]}"
+    exit 2
+fi
+
+cleanup() {
+    local code=$?
+    ui_live_end
+    [[ -n ${KEEPALIVE:-} ]] && kill "$KEEPALIVE" 2>/dev/null
+    log "apply exited with code $code"
+}
+trap cleanup EXIT
+
+# Stops the running step and everything it started, letting pacman and friends clean up first.
+kill_tree() {
+    local pid=$1 signal=$2 child
+    for child in $(pgrep -P "$pid"); do
+        kill_tree "$child" "$signal"
+    done
+    kill "-$signal" "$pid" 2>/dev/null
+}
+
+INTERRUPTED=0
+on_interrupt() {
+    INTERRUPTED=1
+    log "interrupted (ctrl-c)"
+    if [[ -n ${STEP_PID:-} ]]; then
+        kill_tree "$STEP_PID" INT
+        for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+            kill -0 "$STEP_PID" 2>/dev/null || break
+            sleep 0.1
+        done
+        kill_tree "$STEP_PID" TERM
+    fi
+}
+trap on_interrupt INT TERM
+
+ui_banner "setting up $HOSTNAME"
+
+# --- Questions, all before the run ---------------------------------------------------------------
+
+machine="$(pref machine_type)"
+if [[ $machine != desktop && $machine != laptop ]]; then
+    ui_choose "Is this a desktop or a laptop?" desktop laptop || exit 1
+    machine=$REPLY
+    pref_set machine_type "$machine"
+    log "answered machine_type=$machine"
+fi
+export MACHINE=$machine
+
+for file in "${STEP_FILES[@]}"; do
+    (
+        load_step "$file"
+        declare -F ask >/dev/null || exit 0
+        ask
+    ) || {
+        ui_error "Stopped: a question from ${file##*/} went unanswered"
+        log "question in ${file##*/} unanswered"
+        exit 1
+    }
+    ((INTERRUPTED)) && exit 130
+done
+
+# Which steps apply to this machine, now that the answers are in.
+STEP_COUNT=0
+S_FILE=() S_NAME=() S_TITLE=() S_CRITICAL=() S_STATE=() S_DETAIL=() S_LIVE=() S_T0=() S_T1=()
+for file in "${STEP_FILES[@]}"; do
+    info="$(
+        load_step "$file"
+        if declare -F applies >/dev/null && ! applies >/dev/null 2>&1; then
+            exit 3
+        fi
+        printf '%s\t%s' "$critical" "${title:-${file##*/}}"
+    )"
+    case $? in
+        0) ;;
+        3)
+            log "left out on this machine: ${file##*/}"
+            continue
+            ;;
+        *)
+            ui_error "Could not load ${file##*/} (bash says: see $RUN_DIR/apply.log)"
+            log "loading ${file##*/} failed"
+            exit 1
+            ;;
+    esac
     name=${file##*/}
+    S_FILE+=("$file")
+    S_NAME+=("${name%.sh}")
+    S_CRITICAL+=("${info%%$'\t'*}")
+    S_TITLE+=("${info#*$'\t'}")
+    S_STATE+=(pending)
+    S_DETAIL+=('')
+    S_LIVE+=('')
+    S_T0+=(0)
+    S_T1+=(0)
+    STEP_COUNT=$((STEP_COUNT + 1))
+done
+log "steps: ${S_NAME[*]}"
 
-    if [[ ! $name =~ ^[0-9]{2}-[^/]+$ ]]; then
-        print_error "Invalid script name: $file. Must match NN-name."
-        invalid=1
+# --- sudo: one password for the whole run --------------------------------------------------------
+
+if ! /usr/bin/sudo -n true 2>/dev/null; then
+    if ((!UI_TTY)); then
+        ui_error "sudo needs a password and there is no terminal to ask it on"
+        log "sudo: no ticket and no terminal"
+        exit 1
     fi
-
-    if [[ ! -x "$file" ]]; then
-        print_error "Not executable: $file"
-        invalid=1
+    ui_out $'\n'
+    if ! /usr/bin/sudo -v -p "   $E_PINK?$E_R ${E_BOLD}${E_TEXT}sudo password for %u$E_R  $E_PINK$G_ARROW$E_R " <&"$UI_FD"; then
+        ui_error "No sudo, no setup."
+        log "sudo authentication failed"
+        exit 1
     fi
+fi
+(
+    trap - INT TERM
+    while sleep 50; do
+        /usr/bin/sudo -n -v || exit
+    done
+) &>/dev/null &
+KEEPALIVE=$!
+log "sudo ok, keepalive pid $KEEPALIVE"
 
-    if ! head -n1 "$file" | grep -Eq '^#!.*bash'; then
-        print_error "Not a bash script: $file"
-        invalid=1
+# --- The run ------------------------------------------------------------------------------------
+
+export REPO STATE_DIR UPGRADE RUN_DIR
+export PATH="$REPO/lib/bin:$PATH"
+# Steps never ask anything outside the panel: no git or ssh password pop-ups (the desktop's askpass)
+# in the middle of a hands-off run. A step that needs a password asks for the terminal instead.
+export GIT_TERMINAL_PROMPT=0 SSH_ASKPASS_REQUIRE=never
+unset SSH_ASKPASS GIT_ASKPASS
+export DOTFILES_TTY=$UI_TTY
+
+# Runs one step: in its own subshell, stdin from nowhere, everything it prints into its log, every
+# command traced with time, file, line and function.
+run_step() {
+    local i=$1
+    export STEP_NAME=${S_NAME[i]}
+    export STEP_LOG="$RUN_DIR/$STEP_NAME.log"
+    export STEP_STATUS="$RUN_DIR/.status/$STEP_NAME"
+    : >"$STEP_STATUS"
+    (
+        trap - INT TERM EXIT
+        exec </dev/null >>"$STEP_LOG" 2>&1
+        printf '%s: %s (%s)\nstarted %(%F %T)T, machine %s, upgrade %s\n\n' \
+            "$STEP_NAME" "${S_TITLE[i]}" "${S_FILE[i]}" -1 "$MACHINE" "$UPGRADE"
+        load_step "${S_FILE[i]}"
+        STEP_T0=${EPOCHREALTIME/[.,]/}
+        STEP_T0=$((STEP_T0 / 1000))
+        PS4='+ [$(( ${EPOCHREALTIME/[.,]/} / 1000 - STEP_T0 ))ms] ${BASH_SOURCE[0]##*/}:${LINENO}${FUNCNAME[0]:+ ${FUNCNAME[0]}()}: '
+        set -Eeuo pipefail
+        trap step_on_err ERR
+        set -x
+        run
+    ) &
+    STEP_PID=$!
+}
+
+# Reads a step's status file into the panel state. Sets TTY_ASKED when it waits for the terminal.
+read_status() {
+    local i=$1 file="$RUN_DIR/.status/${S_NAME[$1]}" line kind text changes=0 last_change='' skip='' fail=''
+    local tty=0 untty=0 tty_reason=''
+    [[ -f $file ]] || return 0
+    mapfile -t STATUS_LINES <"$file"
+    for line in "${STATUS_LINES[@]}"; do
+        kind=${line%%$'\t'*}
+        text=${line#*$'\t'}
+        case $kind in
+            say) S_DETAIL[i]=$text ;;
+            change)
+                changes=$((changes + 1))
+                last_change=$text
+                ;;
+            skip) skip=$text ;;
+            fail) [[ -z $fail ]] && fail=$text ;;
+            tty)
+                tty=$((tty + 1))
+                tty_reason=$text
+                ;;
+            untty) untty=$((untty + 1)) ;;
+        esac
+    done
+    S_CHANGES=$changes S_LAST_CHANGE=$last_change S_SKIP=$skip S_FAIL=$fail
+    TTY_ASKED=0
+    if ((tty > untty)); then
+        TTY_ASKED=1
+        S_DETAIL[i]=$tty_reason
     fi
+    S_LIVE[i]=''
+    [[ -s $file.live ]] && S_LIVE[i]="$(<"$file.live")"
+    return 0
+}
 
-    scripts+=("$file")
+# Hands the terminal to a step that asked for it, and takes it back when the step is done with it.
+hand_over_terminal() {
+    local i=$1 file="$RUN_DIR/.status/${S_NAME[$1]}"
+    S_STATE[i]=tty
+    log "${S_NAME[i]}: handing over the terminal (${S_DETAIL[i]})"
+    ui_live_end
+    ui_out $'\n'"   $E_PINK$G_STAR$E_R $E_BOLD$E_TEXT${S_TITLE[i]}$E_R $E_DIM$G_DOT ${S_DETAIL[i]}$E_R"$'\n\n'
+    : >"$file.granted"
+    while kill -0 "$STEP_PID" 2>/dev/null; do
+        read_status "$i"
+        ((TTY_ASKED)) || break
+        sleep 0.1
+    done
+    ui_out $'\n'
+    ui_live_begin
+    UI_RESIZED=1
+    S_STATE[i]=running
+    log "${S_NAME[i]}: terminal back"
+}
+
+finish_step() {
+    local i=$1 code=$2 state
+    ui_now
+    S_T1[i]=$REPLY
+    read_status "$i"
+    S_LIVE[i]=''
+    if ((code != 0)); then
+        state=failed
+        S_DETAIL[i]=${S_FAIL:-exited with code $code, see ${S_NAME[i]}.log}
+        ((INTERRUPTED)) && S_DETAIL[i]="stopped (ctrl-c)"
+    elif [[ -n $S_SKIP ]]; then
+        state=skipped
+        S_DETAIL[i]=$S_SKIP
+    elif ((S_CHANGES == 1)); then
+        state=changed
+        S_DETAIL[i]=$S_LAST_CHANGE
+    elif ((S_CHANGES > 1)); then
+        state=changed
+        S_DETAIL[i]="$S_CHANGES changes"
+    else
+        state=ok
+        S_DETAIL[i]="up to date"
+    fi
+    S_STATE[i]=$state
+    ui_duration $((S_T1[i] - S_T0[i]))
+    log "${S_NAME[i]}: $state in $REPLY (exit $code): ${S_DETAIL[i]}"
+    if ((!UI_TTY)); then
+        printf '%-8s %-20s %s (%s)\n' "$state" "${S_TITLE[i]}" "${S_DETAIL[i]}" "$REPLY"
+    fi
+}
+
+ui_now
+RUN_T0=$REPLY
+PANEL_SUB="$HOSTNAME $G_DOT $MACHINE"
+((UPGRADE)) && PANEL_SUB+=" $G_DOT upgrade"
+PANEL_FOOT="${RUN_DIR/#$HOME/\~}"
+CURRENT=0
+
+((UI_TTY)) && ui_live_begin
+
+for ((i = 0; i < STEP_COUNT; i++)); do
+    if ((INTERRUPTED)); then
+        S_STATE[i]=notrun
+        S_DETAIL[i]="not run"
+        continue
+    fi
+    CURRENT=$i
+    S_STATE[i]=running
+    ui_now
+    S_T0[i]=$REPLY
+    log "${S_NAME[i]}: started"
+    run_step "$i"
+
+    while kill -0 "$STEP_PID" 2>/dev/null; do
+        read_status "$i"
+        if ((TTY_ASKED && UI_TTY)); then
+            hand_over_terminal "$i"
+            continue
+        fi
+        if ((UI_TTY)); then
+            ui_now
+            ui_draw "$REPLY"
+            read -rsn 16 -t 0.07 -u "$UI_FD" _ 2>/dev/null
+        else
+            sleep 0.3
+        fi
+    done
+    wait "$STEP_PID"
+    code=$?
+    STEP_PID=''
+    finish_step "$i" "$code"
+
+    if [[ ${S_STATE[i]} == failed && ${S_CRITICAL[i]} == 1 ]]; then
+        log "${S_NAME[i]} is critical: stopping"
+        for ((j = i + 1; j < STEP_COUNT; j++)); do
+            S_STATE[j]=notrun
+            S_DETAIL[j]="not run: ${S_TITLE[i]} failed"
+        done
+        break
+    fi
 done
 
-if (( invalid )); then
-    exit 1
+# Let the last step's finish show for a moment.
+if ((UI_TTY)); then
+    ui_now
+    end=$((REPLY + 700))
+    while ((REPLY < end)); do
+        ui_draw "$REPLY"
+        read -rsn 16 -t 0.05 -u "$UI_FD" _ 2>/dev/null
+        ui_now
+    done
+    ui_live_end
 fi
 
-mapfile -t scripts < <(printf '%s\n' "${scripts[@]}" | sort -V)
+# --- Summary ------------------------------------------------------------------------------------
 
-for script in "${scripts[@]}"; do
-    print_header "Running $script"
-
-    if "$script"; then
-        continue
-    else
-        code=$?
-        print_error "\nScript failed: $script. ($code)\n"
-        exit "$code"
-    fi
+changed=0 ok=0 skipped=0 failed=0 notrun=0
+for ((i = 0; i < STEP_COUNT; i++)); do
+    case ${S_STATE[i]} in
+        changed) changed=$((changed + 1)) ;;
+        ok) ok=$((ok + 1)) ;;
+        skipped) skipped=$((skipped + 1)) ;;
+        failed) failed=$((failed + 1)) ;;
+        *) notrun=$((notrun + 1)) ;;
+    esac
 done
+ui_now
+ui_duration $((REPLY - RUN_T0))
+summary="$changed changed, $ok up to date, $skipped skipped, $failed failed"
+((notrun)) && summary+=", $notrun not run"
+summary+=" in $REPLY"
+log "summary: $summary"
+
+notes=()
+for ((i = 0; i < STEP_COUNT; i++)); do
+    file="$RUN_DIR/.status/${S_NAME[i]}"
+    [[ -f $file ]] || continue
+    while IFS=$'\t' read -r kind text; do
+        [[ $kind == note ]] && notes+=("$text")
+    done <"$file"
+done
+
+if ((UI_TTY)); then
+    ui_out $'\n'
+    ui_print_panel
+    ui_out $'\n'
+    if ((failed)); then
+        ui_out "   $E_RED$G_FAIL$E_R $E_TEXT$summary$E_R"$'\n'
+    else
+        ui_out "   $E_PINK$G_STAR$E_R $E_TEXT$summary$E_R"$'\n'
+    fi
+    for ((i = 0; i < STEP_COUNT; i++)); do
+        [[ ${S_STATE[i]} == failed ]] || continue
+        ui_out "     $E_RED${S_TITLE[i]}$E_R $E_DIM$G_DOT ${RUN_DIR/#$HOME/\~}/${S_NAME[i]}.log$E_R"$'\n'
+    done
+    if ((${#notes[@]})); then
+        ui_out $'\n'"   $E_PINK${E_BOLD}Next$E_R"$'\n'
+        for note in "${notes[@]}"; do
+            ui_out "     $E_PINK$G_DOT$E_R $E_TEXT$note$E_R"$'\n'
+        done
+    fi
+    ui_out $'\n'
+else
+    printf '\n%s\n' "$summary"
+    for note in "${notes[@]}"; do
+        printf 'next: %s\n' "$note"
+    done
+    printf 'logs: %s\n' "$RUN_DIR"
+fi
+
+((INTERRUPTED)) && exit 130
+((failed)) && exit 1
+exit 0

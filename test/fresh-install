@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 
-# Runs ./apply on a fresh CachyOS install in a throwaway systemd container, to catch what breaks
-# on a new machine. It runs this working tree, uncommitted changes included, unattended:
-# prompts are answered through a seeded .prefs, yay and pacman prompts get their default (as if
-# Enter was pressed), and gum prompts without a terminal answer no (no Proton Pass login).
+# Runs ./apply twice on a fresh CachyOS install in a throwaway systemd container: the first run
+# catches what breaks on a new machine, the second what isn't idempotent (it should change nothing).
+# It runs this working tree, uncommitted changes included, unattended: without a terminal apply
+# prints one line per step, and its questions are answered through a seeded .prefs.
 #
 #   test/fresh-install [--desktop] [--no-ssh-agent] [--keep]
 #
@@ -20,7 +20,8 @@ set -euo pipefail
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$SCRIPT_DIR/.."
 
-. "$REPO_DIR/install-scripts/lib/print"
+print_step() { printf '\033[38;2;255;79;154m==>\033[0m %s\n' "$1"; }
+print_error() { printf '\033[38;2;255;104;116m==> %s\033[0m\n' "$1" >&2; }
 
 image="cachyos/cachyos-v3:latest"
 container="dotfiles-fresh-install-$$"
@@ -46,6 +47,7 @@ done
 
 log_dir="${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles-fresh-install"
 log_file="$log_dir/$(date +%F-%H%M%S)-$machine_type.log"
+logs_dir="$log_dir/$(date +%F-%H%M%S)-$machine_type-runs"
 mkdir -p "$log_dir"
 
 # shellcheck disable=SC2329 # invoked by the EXIT trap
@@ -137,22 +139,35 @@ backup_system_enabled=false
 EOF
 
 # A login shell, so PATH and the rest come from the profile as in a terminal.
-print_step "Running apply (log: $log_file)"
+apply_in_container() {
+    docker exec \
+        --interactive \
+        --user "$user" \
+        --workdir "/home/$user/dotfiles" \
+        --env "HOME=/home/$user" \
+        --env "XDG_RUNTIME_DIR=/run/user/$uid" \
+        --env "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$uid/bus" \
+        "${agent_env[@]}" \
+        "$container" bash --login -c ./apply </dev/null 2>&1 | tee -a "$log_file"
+}
+
 status=0
-docker exec \
-    --interactive \
-    --user "$user" \
-    --workdir "/home/$user/dotfiles" \
-    --env "HOME=/home/$user" \
-    --env "XDG_RUNTIME_DIR=/run/user/$uid" \
-    --env "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$uid/bus" \
-    "${agent_env[@]}" \
-    "$container" bash --login -c ./apply < <(yes '') 2>&1 | tee "$log_file" || status=$?
+print_step "First run (output: $log_file)"
+apply_in_container || status=$?
 
 if ((status == 0)); then
-    print_step "apply finished on a fresh $machine_type"
+    print_step "Second run: should change nothing"
+    apply_in_container || status=$?
+fi
+
+# apply's own logs (one folder per run, a log per step), for reading what went wrong.
+mkdir -p "$logs_dir"
+docker cp "$container:/home/$user/.local/state/dotfiles/runs/." "$logs_dir" >/dev/null 2>&1 || true
+
+if ((status == 0)); then
+    print_step "apply ran twice on a fresh $machine_type; step logs: $logs_dir"
 else
-    print_error "apply failed on a fresh $machine_type ($status); log: $log_file"
+    print_error "apply failed on a fresh $machine_type ($status); step logs: $logs_dir"
 fi
 
 exit "$status"

@@ -1,0 +1,12 @@
+# From ~/dotfiles (system/app-patches): keeps Proton Mail Bridge's tray icon monochrome across updates.
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = protonmail-bridge
+
+[Action]
+Description = Swapping Proton Mail Bridge's tray icons...
+When = PostTransaction
+Exec = /usr/local/lib/dotfiles/patch-proton-bridge
+Depends = perl

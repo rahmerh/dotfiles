@@ -1,0 +1,131 @@
+title="Firefox"
+
+# Extensions, installed by policy for every profile (addons.mozilla.org slug = extension id).
+extensions=(
+    sponsorblock=sponsorBlocker@ajay.app
+    "return-youtube-dislikes={762f9885-5a13-4abd-9c77-433dcd38b8fd}"
+    control-panel-for-youtube=control-panel-for-youtube@jbscript.dev
+    proton-pass=78272b6fa58f4a1abaac99321d503a20@proton.me
+    adnauseam=adnauseam@rednoise.org
+)
+
+# Preferences written to the profile's user.js.
+user_prefs=(
+    'browser.toolbars.bookmarks.visibility="never"'
+    'toolkit.legacyUserProfileCustomizations.stylesheets=true'
+    'widget.use-xdg-desktop-portal.file-picker=1'
+    'widget.gtk.rounded-bottom-corners.enabled=false'
+    'sidebar.revamp=false'
+    'browser.urlbar.placeholderName="DuckDuckGo"'
+    'browser.urlbar.placeholderName.private="DuckDuckGo"'
+    'browser.search.defaultenginename="DuckDuckGo"'
+    'browser.search.order.1="DuckDuckGo"'
+    'browser.search.privateDefault="DuckDuckGo"'
+    'browser.startup.page=1'
+    'browser.sessionstore.resume_from_crash=false'
+    'signon.rememberSignons=false'
+    'signon.autofillForms=false'
+    'signon.generation.enabled=false'
+    'browser.formfill.enable=false'
+    'extensions.formautofill.addresses.enabled=false'
+    'extensions.formautofill.creditCards.enabled=false'
+    'browser.uiCustomization.state="{\"placements\":{\"widget-overflow-fixed-list\":[],\"unified-extensions-area\":[\"adnauseam_rednoise_org-browser-action\",\"ublock0_raymondhill_net-browser-action\",\"sponsorblocker_ajay_app-browser-action\",\"control-panel-for-youtube_jbscript_dev-browser-action\",\"_762f9885-5a13-4abd-9c77-433dcd38b8fd_-browser-action\"],\"nav-bar\":[\"back-button\",\"forward-button\",\"vertical-spacer\",\"urlbar-container\",\"home-button\",\"downloads-button\",\"preferences-button\",\"unified-extensions-button\",\"78272b6fa58f4a1abaac99321d503a20_proton_me-browser-action\",\"reset-pbm-toolbar-button\"],\"toolbar-menubar\":[\"menubar-items\"],\"TabsToolbar\":[\"tabbrowser-tabs\",\"new-tab-button\",\"alltabs-button\"],\"vertical-tabs\":[],\"PersonalToolbar\":[\"personal-bookmarks\"]},\"seen\":[\"developer-button\",\"screenshot-button\",\"control-panel-for-youtube_jbscript_dev-browser-action\",\"78272b6fa58f4a1abaac99321d503a20_proton_me-browser-action\",\"_762f9885-5a13-4abd-9c77-433dcd38b8fd_-browser-action\",\"sponsorblocker_ajay_app-browser-action\",\"ublock0_raymondhill_net-browser-action\",\"reset-pbm-toolbar-button\",\"adnauseam_rednoise_org-browser-action\"],\"dirtyAreaCache\":[\"nav-bar\",\"vertical-tabs\",\"unified-extensions-area\",\"TabsToolbar\",\"toolbar-menubar\",\"PersonalToolbar\"],\"currentVersion\":24,\"newElementCount\":4}"'
+)
+
+theme_repo="https://github.com/cascadefox/cascade.git"
+theme_dir="$STATE_DIR/cascade"
+
+ask() {
+    pref firefox_homepage_url >/dev/null && return 0
+    ui_input "Firefox home page" "about:home" || return 1
+    pref_set firefox_homepage_url "${REPLY:-about:home}"
+}
+
+policies() {
+    local homepage=$1 file entry settings='{}'
+    for entry in "${extensions[@]}"; do
+        settings="$(jq --arg id "${entry#*=}" --arg slug "${entry%%=*}" \
+            '.[$id] = {installation_mode: "normal_installed",
+                install_url: "https://addons.mozilla.org/firefox/downloads/latest/\($slug)/latest.xpi"}' \
+            <<<"$settings")"
+    done
+    file="$(mktemp)"
+    jq -n --arg homepage "$homepage" --argjson extensions "$settings" '{
+        policies: {
+            SearchEngines: {Default: "DuckDuckGo"},
+            Homepage: {URL: $homepage, Locked: false, StartPage: "homepage"},
+            ExtensionSettings: $extensions,
+            OfferToSaveLogins: false,
+            OfferToSaveLoginsDefault: false,
+            PasswordManagerEnabled: false,
+            DisableFormHistory: true,
+            AutofillAddressEnabled: false,
+            AutofillCreditCardEnabled: false
+        }
+    }' >"$file"
+    put_file "$file" /etc/firefox/policies/policies.json
+    rm -f "$file"
+}
+
+# The profile Firefox starts with: installs.ini's default, else profiles.ini's, else the only one.
+profile_dir() {
+    local base path
+    for base in "$HOME/.config/mozilla/firefox" "$HOME/.mozilla/firefox"; do
+        [[ -d $base ]] || continue
+        path="$(sed -n 's/^Default=//p' "$base/installs.ini" 2>/dev/null | head -n1)"
+        if [[ -z $path ]]; then
+            path="$(awk -F= '/^\[/{p=""} /^Path=/{p=$2} /^Default=1/{print p; exit}' "$base/profiles.ini" 2>/dev/null)"
+        fi
+        if [[ -z $path ]]; then
+            path="$(find "$base" -mindepth 2 -maxdepth 2 -name prefs.js -printf '%h\n' | head -n1)"
+            path=${path#"$base"/}
+        fi
+        if [[ -n $path ]]; then
+            [[ $path == /* ]] || path="$base/$path"
+            [[ -d $path ]] && printf '%s' "$path" && return 0
+        fi
+    done
+    return 1
+}
+
+theme() {
+    local profile=$1 out
+    if [[ ! -d $theme_dir/.git ]]; then
+        say "Downloading the cascade theme"
+        git clone --depth 1 "$theme_repo" "$theme_dir"
+    elif ((UPGRADE)); then
+        say "Updating the cascade theme"
+        git -C "$theme_dir" pull --ff-only
+    fi
+    out="$(rsync -ai --delete "$theme_dir/chrome/" "$profile/chrome/")"
+    printf '%s\n' "$out"
+    if [[ -n $out ]]; then
+        changed "cascade theme in the profile"
+    fi
+}
+
+run() {
+    local homepage profile file entry
+    homepage="$(pref firefox_homepage_url)"
+
+    policies "$homepage"
+
+    if ! profile="$(profile_dir)"; then
+        note "Open Firefox once, then run ./apply again for its settings and theme"
+        return 0
+    fi
+    printf 'profile: %s\n' "$profile"
+
+    file="$(mktemp)"
+    {
+        printf '// Written by ~/dotfiles (steps/60-firefox.sh); changes here are overwritten.\n'
+        for entry in "${user_prefs[@]}"; do
+            printf 'user_pref("%s", %s);\n' "${entry%%=*}" "${entry#*=}"
+        done
+        printf 'user_pref("browser.startup.homepage", %s);\n' "$(jq -Rn --arg v "$homepage" '$v')"
+    } >"$file"
+    put_user_file "$file" "$profile/user.js"
+    rm -f "$file"
+
+    theme "$profile"
+}

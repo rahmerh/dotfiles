@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Spotify's tray icon, recoloured to plain white. Run as root by a pacman hook after Spotify installs
+# or updates, and by ~/dotfiles/apply. Prints what it changed, nothing when all was in place.
+set -euo pipefail
+
+src=/usr/local/share/dotfiles/spotify-monochrome.svg
+dir=/opt/spotify/icons
+
+[[ -d $dir ]] || exit 0
+command -v magick >/dev/null || { echo "patch-spotify-icons: magick (imagemagick) is missing" >&2; exit 1; }
+
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+count=0
+for size in 16 22 24 32 48 64 128 256 512; do
+    magick "$src" -background white -resize "${size}x${size}" -alpha off -colorspace Gray -negate \
+        -strip "$tmp/mask.png"
+    magick -size "${size}x${size}" canvas:white "$tmp/mask.png" -alpha off -compose CopyAlpha \
+        -composite -strip "$tmp/icon.png"
+    if ! cmp -s "$tmp/icon.png" "$dir/spotify-linux-$size.png"; then
+        install -m 0644 "$tmp/icon.png" "$dir/spotify-linux-$size.png"
+        count=$((count + 1))
+    fi
+done
+
+if ((count)); then
+    echo "recoloured $count Spotify tray icons"
+fi

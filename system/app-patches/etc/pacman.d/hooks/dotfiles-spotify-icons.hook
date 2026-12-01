@@ -1,0 +1,12 @@
+# From ~/dotfiles (system/app-patches): keeps Spotify's tray icon monochrome across updates.
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = spotify
+
+[Action]
+Description = Recolouring Spotify's tray icons...
+When = PostTransaction
+Exec = /usr/local/lib/dotfiles/patch-spotify-icons
+Depends = imagemagick

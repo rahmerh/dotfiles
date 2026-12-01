@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Proton Mail Bridge's tray icon, swapped for a monochrome one: the binary is pointed at SVGs in
+# /usr/local/share. Run as root by a pacman hook after Bridge installs or updates, and by
+# ~/dotfiles/apply. Prints what it changed, nothing when all was in place.
+set -euo pipefail
+
+icon=/usr/local/share/dotfiles/proton-bridge-tray.svg
+binary=/usr/lib/protonmail/bridge/bridge-gui
+
+[[ -f $binary ]] || exit 0
+
+for style in color mono; do
+    for state in norm error warn update; do
+        if ! cmp -s "$icon" "/usr/local/share/pb-$style-$state.svg"; then
+            install -Dm0644 "$icon" "/usr/local/share/pb-$style-$state.svg"
+            copied=1
+        fi
+    done
+done
+if [[ -n ${copied:-} ]]; then
+    echo "installed Bridge tray icons"
+fi
+
+# Same length as the original path, so the binary's layout doesn't change.
+if grep -qa ':/qml/icons/systray-%1-%2\.png' "$binary"; then
+    perl -0777 -i -pe 's{:/qml/icons/systray-%1-%2\.png}{/usr/local/share/pb-%1-%2.svg}' "$binary"
+    echo "pointed Bridge at the tray icons"
+fi

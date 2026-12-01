@@ -1,9 +1,15 @@
-# Linux dotfiles for Arch-based distros
+# dotfiles
 
-## How to use
+Sets up an Arch-based machine (CachyOS) from a fresh install: packages, dotfiles, system files,
+services and looks.
 
-Clone this repo to `~/dotfiles` and run `./apply`.
+```
+git clone https://github.com/rahmerh/dotfiles.git ~/dotfiles
+~/dotfiles/apply
+```
 
-This is an idempotent provisioning script, designed to be run multiple times. Sets up the complete system, prompts for prefs when required.
+It asks its questions first, then runs on its own, showing progress in a panel. Run it again any time:
+it only does what isn't done yet. On a fresh machine, run it from the TTY, reboot into the desktop and
+run it once more for the parts that need a desktop session (Proton Pass, private repos, Firefox).
 
-It ends by cloning `~/projects/knowledge-hub`. For the rest (projects, their services, Claude Code config), start `claude` there and ask it to set up this machine.
+Every run keeps its logs in `~/.local/state/dotfiles/runs/`. `./apply --help` lists the options.

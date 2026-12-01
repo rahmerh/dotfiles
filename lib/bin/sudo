@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# First on PATH for steps (and the yay, makepkg and scripts they run): sudo that never asks for a
+# password. apply authenticates once and keeps the ticket fresh; without one, this fails fast and the
+# log says "a password is required" instead of a step hanging on a prompt nobody sees.
+exec /usr/bin/sudo -n "$@"
