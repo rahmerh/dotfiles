@@ -58,6 +58,7 @@ fails with the command and its last line), `put_file` (root file, only when cont
 | 42-firewall | ufw: deny in, allow out, deny routed, logging low, on |
 | 44-backups | if asked: NAS key, `/var/lib/backup-system/config`, backup timer + notifier |
 | 50-proton-pass | login (desktop session only), SSH agent + sync timer |
+| 51-github | `gh auth login` in the browser, git over SSH (desktop session only); gh is for the API, not cloning |
 | 52-projects | clone knowledge-hub and the-sky over SSH, their hooks, the-sky's bin links |
 | 60-firefox | policies (search, homepage, extensions), profile `user.js`, cascade theme |
 | 70-fonts, 72-artwork, 74-desktop | fonts to `/usr/local/share/fonts`, icons and wallpapers, gsettings |
