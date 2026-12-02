@@ -84,6 +84,8 @@ short terminals. Ctrl-C sends INT, then TERM, to the running step's process tree
   only for tools Arch doesn't package.
 - One current way of doing things: no migration or legacy branches in steps.
 - `system/` files are installed as root with the repo file's mode; keep paths mirrored.
+- This repo is Bas's own: commits never get a `Co-Authored-By: Claude` line or any other Claude attribution,
+  and the README never gets the AI badge.
 
 ## Decisions
 
