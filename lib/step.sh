@@ -191,6 +191,14 @@ has_github_ssh() {
     [[ $out == *"successfully authenticated"* ]]
 }
 
+# claude_logged_in: Claude Code has a login (the status goes to the log, without the email).
+claude_logged_in() {
+    local out
+    out="$(claude auth status --json 2>&1 || true)"
+    printf 'claude auth status: %s\n' "$(jq -c 'del(.email)' <<<"$out" 2>/dev/null || printf '%s' "$out")"
+    [[ $(jq -r .loggedIn <<<"$out" 2>/dev/null) == true ]]
+}
+
 # A graphical session, where the desktop keyring is unlocked (Proton Pass keeps its login there).
 in_desktop_session() {
     [[ -n ${WAYLAND_DISPLAY:-}${DISPLAY:-} ]]

@@ -16,7 +16,7 @@ Code: `apply` (runner), `lib/` (UI, step helpers), `steps/` (one file per step),
 - Without a terminal (stdout not a tty) it prints one line per step and can't ask: unanswered
   questions abort, so seed `.prefs` (see `test/fresh-install`).
 - Fresh machine flow: run from the TTY → reboot into SDDM/niri → run again from kitty. Steps that need
-  the desktop (Proton Pass login, GitHub clones, Firefox profile) skip with a reason until then.
+  the desktop (Proton Pass login, GitHub clones, Claude login, Firefox profile) skip with a reason until then.
 
 ## Logs
 
@@ -60,6 +60,8 @@ fails with the command and its last line), `put_file` (root file, only when cont
 | 50-proton-pass | login (desktop session only), SSH agent + sync timer |
 | 51-github | `gh auth login` in the browser, git over SSH (desktop session only); gh is for the API, not cloning |
 | 52-projects | clone knowledge-hub and the-sky over SSH, their hooks, the-sky's bin links |
+| 53-claude | `claude auth login` in the browser (desktop session only) |
+| 54-machine-setup | once, if asked: `claude -p` runs the hub's `setup.md` headless (auto mode, no secrets), projects to leave out asked first; its `NOTE:` lines become notes, raw stream in `54-machine-setup.jsonl` in the run dir |
 | 60-firefox | policies (search, homepage, extensions), profile `user.js`, cascade theme |
 | 70-fonts, 72-artwork, 74-desktop | fonts to `/usr/local/share/fonts`, icons and wallpapers, gsettings |
 | 76-app-patches | Spotify and Proton Bridge tray icons (scripts in `system/app-patches`, re-run by pacman hooks) |

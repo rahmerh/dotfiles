@@ -136,6 +136,7 @@ git_user_email=fresh-install@example.invalid
 firefox_homepage_url=about:blank
 backup_restore=skipped
 backup_system_enabled=false
+machine_setup=skipped
 EOF
 
 # A login shell, so PATH and the rest come from the profile as in a terminal.

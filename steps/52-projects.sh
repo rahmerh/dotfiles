@@ -2,7 +2,7 @@ title="Projects"
 
 # Private repos this machine needs, over SSH (the Proton Pass SSH agent holds the key).
 run() {
-    local sky="$HOME/projects/the-sky" hub="$HOME/projects/knowledge-hub" fresh_hub=0
+    local sky="$HOME/projects/the-sky" hub="$HOME/projects/knowledge-hub"
 
     if [[ ! -d $sky/.git || ! -d $hub/.git ]] && ! has_github_ssh; then
         skip "no SSH access to GitHub yet (Proton Pass SSH agent): log in to Proton Pass, then run ./apply again"
@@ -10,13 +10,9 @@ run() {
 
     export GIT_SSH_COMMAND="ssh -o BatchMode=yes -o ConnectTimeout=10"
 
-    # The knowledge hub holds the rest of the machine setup (projects, their services, Claude Code).
-    [[ -d $hub/.git ]] || fresh_hub=1
+    # The knowledge hub holds the rest of the machine setup (the Machine setup step).
     clone git@github.com:rahmerh/knowledge-hub.git "$hub"
     hooks "$hub"
-    if ((fresh_hub)); then
-        note "For the rest of the setup: cd ~/projects/knowledge-hub && claude, then ask it to set up this machine"
-    fi
 
     # the-sky: the theme picker and the sudo and pinentry prompts.
     clone git@github.com:rahmerh/the-sky.git "$sky"
