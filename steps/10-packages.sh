@@ -32,7 +32,7 @@ repo_and_aur=(
     vue-language-server vscode-css-languageserver vscode-html-languageserver
     vscode-json-languageserver cspell-lsp shellcheck python-pytest qt5-tools luarocks
     lua-language-server docker docker-buildx docker-compose clang rustup rust-analyzer codelldb-bin
-    android-tools sway wtype
+    android-tools sway wtype quickemu
 )
 
 desktop_only=(openrgb)
