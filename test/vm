@@ -1,0 +1,127 @@
+#!/usr/bin/env bash
+
+# A CachyOS VM for testing a fresh install by hand, the whole flow: TTY run, reboot into SDDM/niri,
+# second run from kitty with the browser logins. It's quickemu: one window, one config file
+# (~/.local/share/dotfiles-vm/cachyos-latest-desktop.conf), and a 'fresh' snapshot to go back to.
+#
+#   test/vm               create the VM if needed (downloads the newest CachyOS ISO), then start it
+#   test/vm --snapshot    save the disk as 'fresh'; do this once, right after installing CachyOS
+#   test/vm --reset       put the disk back to 'fresh'
+#   test/vm --delete      remove the VM, its disk and the ISO
+#
+# In the VM: git clone https://github.com/rahmerh/dotfiles ~/dotfiles && ~/dotfiles/apply
+# It talks to the real NAS, GitHub, Proton Pass and Claude: answer no to backups, and afterwards
+# revert the hub commit the machine setup pushes and log the VM out of those services.
+# Not testable here: NVIDIA, openrgb, bluetooth, and other real hardware.
+
+set -euo pipefail
+
+vm_dir="${XDG_DATA_HOME:-$HOME/.local/share}/dotfiles-vm"
+vm_name="cachyos-latest-desktop"
+conf="$vm_dir/$vm_name.conf"
+
+# The VM's settings (quickemu config keys). sdl is a plain window; GL on gives niri a GPU.
+settings=(
+    'display="sdl"'
+    'gl="on"'
+    'ram="6G"'
+    'cpu_cores="4"'
+    'disk_size="40G"'
+)
+
+print_step() { printf '\033[38;2;255;79;154m==>\033[0m %s\n' "$1"; }
+print_error() { printf '\033[38;2;255;104;116m==> %s\033[0m\n' "$1" >&2; }
+
+quickemu_vm() {
+    (cd "$vm_dir" && quickemu --vm "$conf" "$@")
+}
+
+running() {
+    [[ -r $vm_dir/$vm_name/$vm_name.pid ]] && kill -0 "$(<"$vm_dir/$vm_name/$vm_name.pid")" 2>/dev/null
+}
+
+stopped_or_die() {
+    if running; then
+        print_error "The VM is running: shut it down first (or: quickemu --vm $conf --kill)"
+        exit 1
+    fi
+}
+
+# The newest desktop ISO linked from cachyos.org, checked against its sha256 (quickget's lookup is
+# out of date with that page, so this does it).
+create() {
+    local page url iso sum
+
+    [[ -f $conf ]] && return 0
+    mkdir -p "$vm_dir/$vm_name"
+
+    print_step "Looking up the newest CachyOS desktop ISO"
+    page="$(curl -fsSL https://cachyos.org/download/)" || {
+        print_error "Couldn't load https://cachyos.org/download/"
+        exit 1
+    }
+    url="$(grep -oE 'https://iso\.cachyos\.org/desktop/[0-9]+/cachyos-desktop-linux-[0-9]+\.iso' <<<"$page" \
+        | sort -u | tail -1)" || true
+    if [[ -z $url ]]; then
+        print_error "No iso.cachyos.org/desktop/... link on https://cachyos.org/download/ (page changed?)"
+        exit 1
+    fi
+    iso="$vm_name/${url##*/}"
+
+    print_step "Downloading ${url##*/}"
+    sum="$(curl -fsSL "$url.sha256" | cut -d' ' -f1)" || {
+        print_error "Couldn't get the checksum $url.sha256"
+        exit 1
+    }
+    curl -fL --progress-bar --continue-at - -o "$vm_dir/$iso" "$url"
+    if [[ $(sha256sum "$vm_dir/$iso" | cut -d' ' -f1) != "$sum" ]]; then
+        print_error "$iso doesn't match its sha256 ($sum): delete it and run again"
+        exit 1
+    fi
+
+    printf '%s\n' '#!/usr/bin/quickemu --vm' 'guest_os="linux"' \
+        "disk_img=\"$vm_name/disk.qcow2\"" "iso=\"$iso\"" "${settings[@]}" >"$conf"
+    print_step "Wrote $conf"
+}
+
+command -v quickemu >/dev/null || {
+    print_error "quickemu isn't installed: run ./apply packages"
+    exit 1
+}
+
+case "${1:-}" in
+    "")
+        create
+        if running; then
+            print_error "The VM is already running"
+            exit 1
+        fi
+        print_step "Starting the VM"
+        quickemu_vm
+        ;;
+    --snapshot)
+        stopped_or_die
+        print_step "Saving the disk as 'fresh'"
+        quickemu_vm --snapshot delete fresh >/dev/null 2>&1 || true
+        quickemu_vm --snapshot create fresh
+        ;;
+    --reset)
+        stopped_or_die
+        print_step "Putting the disk back to 'fresh'"
+        quickemu_vm --snapshot apply fresh
+        ;;
+    --delete)
+        stopped_or_die
+        print_step "Removing the VM and the ISO"
+        quickemu_vm --delete-vm
+        rm -f "$conf"
+        rmdir --ignore-fail-on-non-empty "$vm_dir"
+        ;;
+    -h | --help)
+        sed -n '3,15p' "$0" | sed 's/^# \{0,1\}//'
+        ;;
+    *)
+        print_error "Unknown option: $1 (see test/vm --help)"
+        exit 2
+        ;;
+esac
