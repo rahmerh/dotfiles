@@ -149,6 +149,13 @@ window-rule {
     default-window-height { proportion 0.75; }
 }
 
+// Android emulator: its side toolbar is a separate floating window that opens mid-screen; park it in the corner.
+window-rule {
+    match app-id="^Emulator$" title="^Emulator$"
+    default-floating-position x=8 y=8 relative-to="bottom-right"
+    open-focused false
+}
+
 window-rule {
     clip-to-geometry true
     draw-border-with-background false
