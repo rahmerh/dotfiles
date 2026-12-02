@@ -68,6 +68,8 @@ binds {
     Mod+Shift+N repeat=false { spawn-sh "~/.local/bin/theme-picker live"; }
     // The workspaces and the clock in the line for a while (Horizon; other themes ignore it).
     Mod+I repeat=false { spawn-sh "~/.local/bin/theme-picker line"; }
+    // The machine drawer (Horizon; other themes ignore it).
+    Mod+S repeat=false { spawn-sh "~/.local/bin/theme-picker machine"; }
 
     // Peek at the desktop: the windows slide off to the empty workspace; again brings them back.
     Mod+O repeat=false { spawn-sh "~/.config/niri/scripts/peek-desktop"; }
