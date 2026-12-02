@@ -25,7 +25,7 @@ repo_and_aur=(
     qt6-5compat qt6-imageformats
 
     # Fonts
-    ttf-jetbrains-mono-nerd ttf-cascadia-code-nerd otf-geist-mono-nerd
+    ttf-jetbrains-mono-nerd ttf-cascadia-code-nerd otf-geist-mono-nerd otf-cormorant otf-monaspace-nerd
 
     # Development
     claude-code uv bun bash-language-server shfmt typescript typescript-language-server
