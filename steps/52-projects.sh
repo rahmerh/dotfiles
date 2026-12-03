@@ -21,6 +21,11 @@ run() {
     link "$sky/bin/sky-sudo" "$HOME/.local/bin/sky-sudo"
     link "$sky/sky/services/askpass.sh" "$HOME/.local/bin/sky-askpass"
     link "$sky/sky/services/pinentry.sh" "$HOME/.local/bin/sky-pinentry"
+    # Its Go helpers (Drift's prompt pictures), built again when their source is newer.
+    if [[ ! -x $sky/bin/drift-stars || -n $(find "$sky/themes/drift/stars" -newer "$sky/bin/drift-stars" -print -quit) ]]; then
+        live make -C "$sky" build
+        changed "the-sky's Go helpers built"
+    fi
 }
 
 hooks() {

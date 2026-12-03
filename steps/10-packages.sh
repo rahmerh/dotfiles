@@ -28,7 +28,7 @@ repo_and_aur=(
     ttf-jetbrains-mono-nerd ttf-cascadia-code-nerd otf-geist-mono-nerd otf-cormorant otf-monaspace-nerd
 
     # Development
-    claude-code uv bun bash-language-server shfmt typescript typescript-language-server
+    claude-code uv bun go bash-language-server shfmt typescript typescript-language-server
     vue-language-server vscode-css-languageserver vscode-html-languageserver
     vscode-json-languageserver cspell-lsp shellcheck python-pytest qt5-tools luarocks
     lua-language-server docker docker-buildx docker-compose clang rustup rust-analyzer codelldb-bin
