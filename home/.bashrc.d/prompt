@@ -1,82 +1,43 @@
 #!/usr/bin/env bash
 
-parse_git_branch() {
-    git symbolic-ref --short HEAD 2>/dev/null
-}
+# The prompt is the theme's: the-sky's theme-picker generates it into its state
+# (~/projects/the-sky, docs/desktop.md → "The prompt"). This loads it, and loads it again at the next
+# prompt after a theme switch, without starting a process to find out.
 
-get_git_dirty() {
-    git status --porcelain 2>/dev/null
-}
+_sky_state=${XDG_STATE_HOME:-$HOME/.local/state}/theme-picker
+_sky_loaded=''
 
-get_git_unpushed() {
-    git rev-parse --abbrev-ref --symbolic-full-name '@{u}' >/dev/null 2>&1 || return
-    git rev-list --count '@{u}'..HEAD 2>/dev/null
-}
-
-set_bash_prompt() {
-    local last_status=$?
-    local path
-    if [[ $PWD == "$HOME"* ]]; then
-        path=" ~${PWD#"$HOME"}"
-    else
-        path=" $PWD"
-    fi
-    local branch
-    branch="$(parse_git_branch)"
-
-    local reset='\[\e[0m\]'
-    local red='\[\e[31m\]'
-    local bold_pink='\[\e[1;38;2;255;79;154m\]'
-    local yellow='\[\e[38;2;235;203;139m\]'
-    local purple='\[\e[38;2;180;142;173m\]'
-
-    local prompt="${path}"
-
-    if [[ -n "$branch" ]]; then
-        local dirty_output
-        local unpushed=0
-
-        dirty_output="$(get_git_dirty)"
-        if unpushed="$(get_git_unpushed)"; then
-            :
-        else
-            unpushed=0
+_sky_load() {
+    local current=$_sky_state/current/prompt.bash gen
+    _sky_loaded=''
+    [[ -r $current ]] || return 1
+    # The generation it is, so the next prompt can tell when `current` points elsewhere.
+    for gen in "$_sky_state"/gen-*/prompt.bash; do
+        if [[ $gen -ef $current ]]; then
+            _sky_loaded=$gen
+            break
         fi
+    done
+    # shellcheck source=/dev/null
+    source "$current"
+}
 
-        if [[ -n "$dirty_output" ]]; then
-            prompt+=" ${yellow}${branch}${reset}"
-        elif [[ "$unpushed" -gt 0 ]]; then
-            prompt+=" ${purple}${branch}${reset}"
-        else
-            prompt+=" ${branch}"
+_sky_prompt() {
+    local status=$?
+    if [[ -z $_sky_loaded || ! $_sky_state/current/prompt.bash -ef $_sky_loaded ]]; then
+        if ! _sky_load; then
+            PS1='\w \$ ' # no theme applied yet
+            return
         fi
     fi
-
-    if [[ $last_status -ne 0 ]]; then
-        prompt+=" ${red}❱${reset} "
-    else
-        prompt+=" ${bold_pink}❱${reset} "
-    fi
-
-    PS1="$prompt"
+    sky_prompt_update "$status"
 }
 
-prompt_hook_registered=false
-for prompt_command in "${PROMPT_COMMAND[@]}"; do
-    if [[ $prompt_command == set_bash_prompt ]]; then
-        prompt_hook_registered=true
-        break
-    fi
-done
-
-if [[ $prompt_hook_registered == false ]]; then
-    if [[ $(declare -p PROMPT_COMMAND 2>/dev/null) == "declare -a"* ]]; then
-        PROMPT_COMMAND+=(set_bash_prompt)
-    elif [[ -n ${PROMPT_COMMAND:-} ]]; then
-        PROMPT_COMMAND=("$PROMPT_COMMAND" set_bash_prompt)
-    else
-        PROMPT_COMMAND=(set_bash_prompt)
-    fi
+# First in PROMPT_COMMAND, so it still sees the last command's status.
+if [[ $(declare -p PROMPT_COMMAND 2>/dev/null) == "declare -a"* ]]; then
+    [[ " ${PROMPT_COMMAND[*]} " == *" _sky_prompt "* ]] || PROMPT_COMMAND=(_sky_prompt "${PROMPT_COMMAND[@]}")
+elif [[ -n ${PROMPT_COMMAND:-} ]]; then
+    PROMPT_COMMAND=(_sky_prompt "$PROMPT_COMMAND")
+else
+    PROMPT_COMMAND=(_sky_prompt)
 fi
-
-unset prompt_command prompt_hook_registered
