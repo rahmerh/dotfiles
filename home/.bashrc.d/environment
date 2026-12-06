@@ -6,6 +6,7 @@ export VISUAL=nvim
 export EDITOR=nvim
 
 export MANPAGER="bat -plman"
+export EZA_CONFIG_DIR="$HOME/.local/state/theme-picker/current/eza"
 export LIBDECOR_DISABLE=1
 
 export CHROME_EXECUTABLE=/usr/bin/google-chrome-stable
