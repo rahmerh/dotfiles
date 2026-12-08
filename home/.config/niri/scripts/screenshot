@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # screenshot copy: area to the clipboard.
 # screenshot save: area to ~/Pictures/screenshots and the clipboard.
+# The whole screen is grabbed before slurp takes focus, so the picture shows
+# the screen as it was (a selected text in Firefox stays highlighted).
 
 screenshots_dir="$HOME/Pictures/screenshots"
 
@@ -13,17 +15,33 @@ usage() {
 action=$1
 [[ $action == copy || $action == save ]] || usage
 
+full=$(mktemp --suffix=.png)
+trap 'rm -f "$full"' EXIT
+
+# grim draws all outputs into one image, origin at the layout's top-left,
+# at the highest output scale; slurp answers in logical coordinates.
+grim "$full"
+read -r min_x min_y scale < <(niri msg -j outputs \
+    | jq -r '[.[] | .logical | select(. != null)]
+        | "\(map(.x) | min) \(map(.y) | min) \(map(.scale) | max)"')
+
 area=$(slurp -b 00000088 -s 00000000 -w 0 2>/dev/null)
 [[ -z "$area" ]] && exit 0
 
+# "X,Y WxH" → pixel crop geometry in the full image
+read -r x y w h <<<"${area//[,x]/ }"
+crop=$(awk -v x="$x" -v y="$y" -v w="$w" -v h="$h" \
+    -v mx="$min_x" -v my="$min_y" -v s="$scale" \
+    'BEGIN { printf "%dx%d+%d+%d", w*s+0.5, h*s+0.5, (x-mx)*s+0.5, (y-my)*s+0.5 }')
+
 if [[ $action == copy ]]; then
-    grim -g "$area" - | wl-copy --type image/png
+    magick "$full" -crop "$crop" +repage png:- | wl-copy --type image/png
     exit 0
 fi
 
 mkdir -p "$screenshots_dir"
 file="$screenshots_dir/$(date +'%Y-%m-%d_%H-%M-%S').png"
-grim -g "$area" "$file"
+magick "$full" -crop "$crop" +repage "$file"
 wl-copy --type image/png <"$file"
 
 clicked=$(notify-send \
