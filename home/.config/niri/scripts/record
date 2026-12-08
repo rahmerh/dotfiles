@@ -1,25 +1,27 @@
 #!/usr/bin/env bash
-# record area: record a dragged area with the computer's sound.
+# record area: record a dragged area with the computer's sound; a frame marks the area
+# and a stop button sits next to it (record-overlay.qml).
 # record screen: record the focused monitor with the computer's sound.
-# Either one again, while a recording runs, stops it; the mp4 lands in
+# record stop, or either key again while a recording runs, stops it; the mp4 lands in
 # ~/Videos/recordings and a notification opens it in mpv.
 
 recordings_dir="$HOME/Videos/recordings"
 pid_file="${XDG_RUNTIME_DIR:-/tmp}/record.pid"
 
 usage() {
-    echo "Usage: record <area|screen>"
+    echo "Usage: record <area|screen|stop>"
     exit 1
 }
 
 [[ $# -eq 1 ]] || usage
 action=$1
-[[ $action == area || $action == screen ]] || usage
+[[ $action == area || $action == screen || $action == stop ]] || usage
 
 if [[ -f $pid_file ]] && kill -0 "$(<"$pid_file")" 2>/dev/null; then
     kill -INT "$(<"$pid_file")"
     exit 0
 fi
+[[ $action == stop ]] && exit 0
 
 if [[ $action == area ]]; then
     area=$(slurp -b 00000088 -s 00000000 -w 0 2>/dev/null)
@@ -36,10 +38,18 @@ wf-recorder "${target[@]}" --audio="$(pactl get-default-sink).monitor" \
     -f "$file" >/dev/null 2>&1 &
 recorder=$!
 echo "$recorder" >"$pid_file"
-notify-send -t 2000 "Recording" "Press the same key again to stop"
+
+if [[ $action == area ]]; then
+    REC_AREA=$area quickshell -p "$(dirname "$(readlink -f "$0")")/record-overlay.qml" \
+        >/dev/null 2>&1 &
+    overlay=$!
+else
+    notify-send -t 2000 "Recording" "Press the same key again to stop"
+fi
 
 wait "$recorder"
 rm -f "$pid_file"
+[[ -n ${overlay:-} ]] && kill "$overlay" 2>/dev/null
 [[ -s $file ]] || exit 1
 
 clicked=$(notify-send \
