@@ -4,7 +4,6 @@ run() {
     local file before=$CHANGES icons="$HOME/.local/share/icons/hicolor"
 
     for file in "$REPO"/assets/icons/*.png; do
-        put_user_file "$file" "$HOME/Pictures/icons/${file##*/}"
         put_user_file "$file" "$icons/256x256/apps/${file##*/}"
     done
     for file in "$REPO"/assets/wallpapers/*; do

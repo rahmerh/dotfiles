@@ -45,7 +45,7 @@ magick "$full" -crop "$crop" +repage "$file"
 wl-copy --type image/png <"$file"
 
 clicked=$(notify-send \
-    -i "$HOME/Pictures/icons/screenshot.png" \
+    -i screenshot \
     --action=default=Open \
     "Screenshot saved" \
     "$file")
