@@ -2,6 +2,7 @@ title="Dotfiles"
 critical=1
 
 # Links every file in home/ into $HOME (GNU Stow, one link per file, never whole folders).
+# Python caches (kitty compiles its tab_bar.py inside the repo) are left out.
 run() {
     local package="$REPO/home" file target rel dir links=0 line
 
@@ -21,12 +22,12 @@ run() {
         elif [[ -e $target ]]; then
             fail "$target is a $(stat -c %F "$target"), where home/$rel needs a link"
         fi
-    done < <(find "$package" -type f -print0)
+    done < <(find "$package" -name __pycache__ -prune -o -type f -print0)
 
     while IFS= read -r line; do
         printf '%s\n' "$line"
         if [[ $line == LINK:* ]]; then links=$((links + 1)); fi
-    done < <(stow --dir="$REPO" --target="$HOME" --no-folding --verbose=1 home 2>&1)
+    done < <(stow --dir="$REPO" --target="$HOME" --no-folding --ignore=__pycache__ --verbose=1 home 2>&1)
     if ((links)); then changed "linked $links files"; fi
 
     # Links left behind by files that left the repo.
@@ -37,7 +38,7 @@ run() {
             rm -f "$file"
             changed "removed stale link ${file/#$HOME/\~}"
         done < <(find "$HOME$rel" -maxdepth 1 -xtype l -lname "*${REPO##*/}/home/*" -print0)
-    done < <(find "$package" -type d -print0)
+    done < <(find "$package" -name __pycache__ -prune -o -type d -print0)
 
     yazi_plugins
 }
