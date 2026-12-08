@@ -45,6 +45,8 @@ binds {
 
     Ctrl+Shift+S { spawn-sh "~/.config/niri/scripts/screenshot copy"; }
     Ctrl+Shift+A { spawn-sh "~/.config/niri/scripts/screenshot save"; }
+    Mod+Shift+R { spawn-sh "~/.config/niri/scripts/record area"; }
+    Mod+Shift+F { spawn-sh "~/.config/niri/scripts/record screen"; }
 
     Mod+Shift+D repeat=false { spawn-sh "wl-mirror $(niri msg --json focused-output | jq -r .name)"; }
 

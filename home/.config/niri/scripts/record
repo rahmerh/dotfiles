@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# record area: record a dragged area with the computer's sound.
+# record screen: record the focused monitor with the computer's sound.
+# Either one again, while a recording runs, stops it; the mp4 lands in
+# ~/Videos/recordings and a notification opens it in mpv.
+
+recordings_dir="$HOME/Videos/recordings"
+pid_file="${XDG_RUNTIME_DIR:-/tmp}/record.pid"
+
+usage() {
+    echo "Usage: record <area|screen>"
+    exit 1
+}
+
+[[ $# -eq 1 ]] || usage
+action=$1
+[[ $action == area || $action == screen ]] || usage
+
+if [[ -f $pid_file ]] && kill -0 "$(<"$pid_file")" 2>/dev/null; then
+    kill -INT "$(<"$pid_file")"
+    exit 0
+fi
+
+if [[ $action == area ]]; then
+    area=$(slurp -b 00000088 -s 00000000 -w 0 2>/dev/null)
+    [[ -z "$area" ]] && exit 0
+    target=(-g "$area")
+else
+    target=(-o "$(niri msg -j focused-output | jq -r .name)")
+fi
+
+mkdir -p "$recordings_dir"
+file="$recordings_dir/$(date +'%Y-%m-%d_%H-%M-%S').mp4"
+
+wf-recorder "${target[@]}" --audio="$(pactl get-default-sink).monitor" \
+    -f "$file" >/dev/null 2>&1 &
+recorder=$!
+echo "$recorder" >"$pid_file"
+notify-send -t 2000 "Recording" "Press the same key again to stop"
+
+wait "$recorder"
+rm -f "$pid_file"
+[[ -s $file ]] || exit 1
+
+clicked=$(notify-send \
+    --action=default=Open \
+    "Recording saved" \
+    "$file")
+
+if [[ "$clicked" == "default" ]]; then
+    mpv "$file" &
+fi
