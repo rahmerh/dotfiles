@@ -24,6 +24,9 @@ repo_and_aur=(
     xdg-desktop-portal-termfilechooser-hunkyburrito-git xorg-xrandr xwayland-satellite hyprlock sddm
     qt6-5compat qt6-imageformats qt6-quick3d
 
+    # Rebuilding quickshell when Qt moves ahead of it (its "built against Qt ..." warning)
+    cli11 cmake ninja qt6-shadertools spirv-tools vulkan-headers wayland-protocols
+
     # Fonts
     ttf-jetbrains-mono-nerd ttf-cascadia-code-nerd otf-geist-mono-nerd otf-cormorant otf-monaspace-nerd
 
