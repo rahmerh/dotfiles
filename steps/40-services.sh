@@ -3,6 +3,12 @@ title="Services"
 run() {
     # The login screen starts at the next boot, not in the middle of this run.
     enable_unit --boot sddm.service
+    # The sky's theme picker puts the login screen's wallpaper and face here.
+    if [[ $(stat -c %U "/var/lib/dotfiles/sddm" 2>/dev/null) != "$USER" ]]; then
+        sudo install -d -o root -g root -m 0755 /var/lib/dotfiles
+        sudo install -d -o "$USER" -g "$(id -gn)" -m 0755 /var/lib/dotfiles/sddm
+        changed "/var/lib/dotfiles/sddm"
+    fi
     enable_unit docker.service ufw.service
 
     if [[ $MACHINE == laptop ]]; then
