@@ -3,7 +3,7 @@
 Sets up an Arch-based machine (CachyOS) from a fresh install, from a bare TTY up: packages, dotfiles,
 system files, services, looks. `./apply` is idempotent: run it any time, it only does what isn't done.
 Code: `apply` (runner), `lib/` (UI, step helpers), `steps/` (one file per step), `home/` (stowed into
-`~`), `system/` (copied into `/`), `assets/` (fonts, icons, wallpapers), `test/fresh-install`.
+`~`), `system/` (copied into `/`), `assets/` (fonts, icons), `test/fresh-install`.
 
 ## Running
 
@@ -63,7 +63,7 @@ fails with the command and its last line), `put_file` (root file, only when cont
 | 53-claude | `claude auth login` in the browser (desktop session only) |
 | 54-machine-setup | once, if asked: `claude -p` runs the hub's `setup.md` headless (auto mode, no secrets), projects to leave out asked first; its `NOTE:` lines become notes, raw stream in `54-machine-setup.jsonl` in the run dir |
 | 60-firefox | policies (search, homepage, extensions), profile `user.js`, cascade theme |
-| 70-fonts, 72-artwork, 74-desktop | fonts to `/usr/local/share/fonts`, icons and wallpapers, gsettings |
+| 70-fonts, 72-artwork, 74-desktop | fonts to `/usr/local/share/fonts`, icons and the SDDM wallpaper folder, gsettings |
 | 76-app-patches | Spotify and Proton Bridge tray icons (scripts in `system/app-patches`, re-run by pacman hooks) |
 
 ## UI
