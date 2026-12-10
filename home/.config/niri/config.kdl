@@ -42,6 +42,8 @@ binds {
     Mod+T { spawn "kitty"; }
     Mod+A repeat=false { spawn-sh "~/.config/niri/scripts/jeeves"; }
     Mod+Shift+T { spawn-sh "~/.local/bin/theme-picker toggle"; }
+    // A grid of the theme's wallpapers to pick one from (fjord; other themes ignore it).
+    Mod+Shift+W repeat=false { spawn-sh "~/.local/bin/theme-picker wallpapers"; }
 
     Ctrl+Shift+S { spawn-sh "~/.config/niri/scripts/screenshot copy"; }
     Ctrl+Shift+A { spawn-sh "~/.config/niri/scripts/screenshot save"; }
