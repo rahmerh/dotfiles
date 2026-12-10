@@ -59,7 +59,7 @@ fails with the command and its last line), `put_file` (root file, only when cont
 | 44-backups | if asked: NAS key, `/var/lib/backup-system/config`, backup timer + notifier |
 | 50-proton-pass | login (desktop session only), SSH agent + sync timer |
 | 51-github | `gh auth login` in the browser, git over SSH (desktop session only); gh is for the API, not cloning |
-| 52-projects | clone knowledge-hub and the-sky over SSH, their hooks, the-sky's bin links |
+| 52-projects | link `~/projects/dotfiles` to this repo (a bode address), clone knowledge-hub and the-sky over SSH, their hooks, the-sky's bin links |
 | 53-claude | `claude auth login` in the browser (desktop session only) |
 | 54-machine-setup | once, if asked: `claude -p` runs the hub's `setup.md` headless (auto mode, no secrets), projects to leave out asked first; its `NOTE:` lines become notes, raw stream in `54-machine-setup.jsonl` in the run dir |
 | 60-firefox | policies (search, homepage, extensions), profile `user.js`, cascade theme |
