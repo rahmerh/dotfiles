@@ -11,6 +11,5 @@ gsetting() {
 
 run() {
     [[ -S ${XDG_RUNTIME_DIR:-/run/user/$UID}/bus ]] || skip "no session bus for gsettings: run ./apply again after logging in"
-    gsetting org.gnome.desktop.interface color-scheme "'prefer-dark'"
     gsetting org.blueman.general symbolic-status-icons true
 }
