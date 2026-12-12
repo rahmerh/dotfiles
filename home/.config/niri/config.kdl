@@ -71,6 +71,8 @@ binds {
     Mod+Shift+N repeat=false { spawn-sh "~/.local/bin/theme-picker live"; }
     // The workspaces and the clock in the line for a while (Horizon; other themes ignore it).
     Mod+I repeat=false { spawn-sh "~/.local/bin/theme-picker line"; }
+    // The tray takes the keyboard, its first app chosen (Shoal, fjord, Drift; others ignore it).
+    Mod+U repeat=false { spawn-sh "~/.local/bin/theme-picker tray"; }
     // The machine drawer (Horizon; other themes ignore it).
     Mod+S repeat=false { spawn-sh "~/.local/bin/theme-picker machine"; }
 
