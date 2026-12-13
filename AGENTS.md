@@ -86,6 +86,8 @@ short terminals. Ctrl-C sends INT, then TERM, to the running step's process tree
 
 - Packages come from pacman/AUR (the lists in `steps/10-packages.sh`); no global npm installs, cargo
   only for tools Arch doesn't package.
+- A package installed by hand that a machine will need again (build tools too, e.g. for rebuilding
+  quickshell) goes into those lists right away, in its own dotfiles commit.
 - One current way of doing things: no migration or legacy branches in steps.
 - `system/` files are installed as root with the repo file's mode; keep paths mirrored.
 - This repo is Bas's own: commits never get a `Co-Authored-By: Claude` line or any other Claude attribution,
