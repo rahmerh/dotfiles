@@ -15,4 +15,3 @@ temperature = 0.9
 
 # Respellings applied only to the audio, for words the voice mispronounces.
 [pronunciations]
-# Bas = "Bahs"
