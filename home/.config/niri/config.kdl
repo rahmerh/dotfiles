@@ -75,6 +75,8 @@ binds {
     Mod+U repeat=false { spawn-sh "~/.local/bin/theme-picker tray"; }
     // The machine drawer (Horizon; other themes ignore it).
     Mod+S repeat=false { spawn-sh "~/.local/bin/theme-picker machine"; }
+    // The media player takes the keyboard, play/pause chosen (Shoal; other themes ignore it).
+    Mod+M repeat=false { spawn-sh "~/.local/bin/theme-picker media"; }
 
     // Peek at the desktop: the windows slide off to the empty workspace; again brings them back.
     Mod+O repeat=false { spawn-sh "~/.config/niri/scripts/peek-desktop"; }
