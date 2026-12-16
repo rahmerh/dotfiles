@@ -19,7 +19,7 @@ repo_and_aur=(
     discord steam
 
     # Window manager and login
-    niri driftwm gnome-keyring gtk-layer-shell python python-gobject python-markdown-it-py quickshell
+    niri driftwm rofi gnome-keyring gtk-layer-shell python python-gobject python-markdown-it-py quickshell
     webkit2gtk-4.1 grim slurp xdg-desktop-portal xdg-desktop-portal-gnome
     xdg-desktop-portal-termfilechooser-hunkyburrito-git xorg-xrandr xwayland-satellite hyprlock sddm
     qt6-5compat qt6-imageformats qt6-quick3d

@@ -1,0 +1,6 @@
+# driftwm, for trying it out: its defaults plus a rofi launcher.
+# Every option: /etc/driftwm/config.reference.toml. Check with: driftwm --check-config
+
+[keybindings]
+"mod+d" = "exec rofi -show drun"
+"mod+q" = "close-window"
