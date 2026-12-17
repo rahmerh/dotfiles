@@ -47,7 +47,7 @@ fails with the command and its last line), `put_file` (root file, only when cont
 
 | Step | Does |
 |---|---|
-| 10-packages | yay (from yay-bin), multilib, repo + AUR packages (lists in the file; desktop/laptop extras); only missing ones unless `--upgrade` |
+| 10-packages | yay (from yay-bin), multilib, sway left off the login screen (`NoExtract`; it is only for the-sky's tests), repo + AUR packages (lists in the file; desktop/laptop extras); only missing ones unless `--upgrade` |
 | 12-toolchains | rustup stable + nightly and components, cargo-only tools, uv Pythons, seconv |
 | 20-restore | once, if asked: pick a NAS backup and rsync it into `~` (secrets and `~/dotfiles` excluded) |
 | 30-dotfiles | stow `home/` (real files in the way are removed, their diff logged), stale links removed, yazi plugins |

@@ -67,6 +67,21 @@ enable_multilib() {
     FORCE_SYNC=1
 }
 
+# Sway is only there for the-sky's headless desktop tests: pacman leaves out its login-screen entry,
+# so SDDM offers niri and driftwm alone.
+hide_sessions() {
+    local entry=usr/share/wayland-sessions/sway.desktop
+    if ! grep -q "^NoExtract *= *$entry\$" /etc/pacman.conf; then
+        grep -q '^\[options\]' /etc/pacman.conf || fail "/etc/pacman.conf has no [options] section"
+        sudo sed -i "/^\[options\]/a NoExtract = $entry" /etc/pacman.conf
+        changed "pacman leaves out sway's login-screen entry"
+    fi
+    if [[ -e /$entry ]]; then
+        sudo rm "/$entry"
+        changed "removed sway from the login screen"
+    fi
+}
+
 # Steam needs a Vulkan driver. Left to yay, CachyOS answers with mesa-git, which conflicts with mesa;
 # so when none is installed yet, the one for this machine's GPU is picked here.
 vulkan_drivers() {
@@ -92,6 +107,7 @@ run() {
 
     install_yay
     enable_multilib
+    hide_sessions
 
     mapfile -t drivers < <(vulkan_drivers)
     wanted=("${repo_and_aur[@]}" "${drivers[@]}")
