@@ -28,7 +28,7 @@ repo_and_aur=(
     cli11 cmake ninja qt6-shadertools spirv-tools vulkan-headers wayland-protocols
 
     # Fonts
-    ttf-jetbrains-mono-nerd ttf-cascadia-code-nerd otf-geist-mono-nerd otf-cormorant otf-monaspace-nerd
+    ttf-jetbrains-mono-nerd ttf-cascadia-code-nerd otf-geist-mono-nerd otf-cormorant otf-monaspace-nerd otf-libertinus
     ttf-ibm-plex
 
     # Development
