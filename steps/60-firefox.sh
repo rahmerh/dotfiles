@@ -32,8 +32,9 @@ user_prefs=(
     'browser.uiCustomization.state="{\"placements\":{\"widget-overflow-fixed-list\":[],\"unified-extensions-area\":[\"adnauseam_rednoise_org-browser-action\",\"ublock0_raymondhill_net-browser-action\",\"sponsorblocker_ajay_app-browser-action\",\"control-panel-for-youtube_jbscript_dev-browser-action\",\"_762f9885-5a13-4abd-9c77-433dcd38b8fd_-browser-action\"],\"nav-bar\":[\"back-button\",\"forward-button\",\"vertical-spacer\",\"urlbar-container\",\"home-button\",\"downloads-button\",\"preferences-button\",\"unified-extensions-button\",\"78272b6fa58f4a1abaac99321d503a20_proton_me-browser-action\",\"reset-pbm-toolbar-button\"],\"toolbar-menubar\":[\"menubar-items\"],\"TabsToolbar\":[\"tabbrowser-tabs\",\"new-tab-button\",\"alltabs-button\"],\"vertical-tabs\":[],\"PersonalToolbar\":[\"personal-bookmarks\"]},\"seen\":[\"developer-button\",\"screenshot-button\",\"control-panel-for-youtube_jbscript_dev-browser-action\",\"78272b6fa58f4a1abaac99321d503a20_proton_me-browser-action\",\"_762f9885-5a13-4abd-9c77-433dcd38b8fd_-browser-action\",\"sponsorblocker_ajay_app-browser-action\",\"ublock0_raymondhill_net-browser-action\",\"reset-pbm-toolbar-button\",\"adnauseam_rednoise_org-browser-action\"],\"dirtyAreaCache\":[\"nav-bar\",\"vertical-tabs\",\"unified-extensions-area\",\"TabsToolbar\",\"toolbar-menubar\",\"PersonalToolbar\"],\"currentVersion\":24,\"newElementCount\":4}"'
 )
 
-theme_repo="https://github.com/cascadefox/cascade.git"
-theme_dir="$STATE_DIR/cascade"
+# Velo, the user's own one-line theme: a private repo on the NAS, also the project's working copy.
+velo_repo="bas@192.168.178.81:/volume1/backups/bas/git/velo.git"
+velo_dir="$HOME/projects/velo"
 
 ask() {
     pref firefox_homepage_url >/dev/null && return 0
@@ -90,17 +91,35 @@ profile_dir() {
 
 theme() {
     local profile=$1 out
-    if [[ ! -d $theme_dir/.git ]]; then
-        say "Downloading the cascade theme"
-        git clone --depth 1 "$theme_repo" "$theme_dir"
-    elif ((UPGRADE)); then
-        say "Updating the cascade theme"
-        git -C "$theme_dir" pull --ff-only
+    if [[ ! -d $velo_dir/.git ]]; then
+        if ! GIT_SSH_COMMAND="ssh -o BatchMode=yes -o ConnectTimeout=10" clone "$velo_repo" "$velo_dir"; then
+            note "Velo theme not installed: no SSH access to the NAS yet; run ./apply again once there is"
+            return 0
+        fi
     fi
-    out="$(rsync -ai --delete "$theme_dir/chrome/" "$profile/chrome/")"
+    out="$(rsync -ain --delete "$velo_dir/chrome/" "$profile/chrome/")"
     printf '%s\n' "$out"
     if [[ -n $out ]]; then
-        changed "cascade theme in the profile"
+        say "Installing the Velo theme"
+        "$velo_dir/install.sh" "$profile"
+        changed "Velo theme in the profile"
+    fi
+    check_theme
+}
+
+# Once per Firefox version: Velo's screenshots against the approved ones, so an update that breaks
+# the theme shows up.
+check_theme() {
+    local version out
+    version="$(firefox --version)"
+    stamp_matches velo-check "$version" && return 0
+    say "Checking the Velo theme on $version"
+    if out="$("$velo_dir/test/check.sh" 2>&1)"; then
+        printf '%s\n' "$out"
+        stamp_set velo-check "$version"
+    else
+        printf '%s\n' "$out"
+        note "Velo looks different on $version: ~/projects/velo/test/check.sh shows where (diff pictures in ~/projects/velo/.shots/check)"
     fi
 }
 

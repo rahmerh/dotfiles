@@ -62,7 +62,7 @@ fails with the command and its last line), `put_file` (root file, only when cont
 | 52-projects | link `~/projects/dotfiles` to this repo (a bode address), clone knowledge-hub and the-sky over SSH, their hooks, the-sky's bin links |
 | 53-claude | `claude auth login` in the browser (desktop session only) |
 | 54-machine-setup | once, if asked: `claude -p` runs the hub's `setup.md` headless (auto mode, no secrets), projects to leave out asked first; its `NOTE:` lines become notes, raw stream in `54-machine-setup.jsonl` in the run dir |
-| 60-firefox | policies (search, homepage, extensions), profile `user.js`, cascade theme |
+| 60-firefox | policies (search, homepage, extensions), profile `user.js`, the Velo theme (`~/projects/velo`, cloned from the NAS; its `install.sh`), and once per Firefox version Velo's `test/check.sh` (a note when it fails) |
 | 70-fonts, 74-desktop | fonts to `/usr/local/share/fonts`, gsettings |
 | 76-app-patches | Spotify and Proton Bridge tray icons (scripts in `system/app-patches`, re-run by pacman hooks) |
 
