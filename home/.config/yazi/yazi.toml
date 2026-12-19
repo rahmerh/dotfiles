@@ -1,2 +1,14 @@
 [mgr]
 show_hidden = true
+
+[opener]
+# One picture: open it with the rest of its folder to step through; several: just those.
+feh = [{ run = 'if [ $# -eq 1 ]; then feh -S filename --start-at "$1" "${1%/*}"; else feh "$@"; fi', orphan = true, desc = "feh" }]
+gif = [{ run = 'mpv --loop --image-display-duration=inf "$@"', orphan = true, desc = "mpv (loop)" }]
+
+[open]
+prepend_rules = [
+  { mime = "image/gif",  use = "gif" },
+  { mime = "image/webp", use = "gif" },
+  { mime = "image/*",    use = "feh" },
+]
