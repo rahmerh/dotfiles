@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 # Syncs Proton Pass into local files, in one pass over the vaults:
-# - login titles and ids (no secrets) for the Mod+P password search;
+# - login titles, ids and sites (no secrets) for the Mod+P password search, with each site's icon;
 # - SSH-key items with a Host field into ~/.ssh/config and ~/.ssh/proton-keys.
 # Nothing is replaced unless every vault and item was read.
 
@@ -9,6 +9,7 @@ set -euo pipefail
 
 cache_dir="$HOME/.cache/proton-pass"
 cache_file="$cache_dir/entries.json"
+icons_dir="$cache_dir/icons"
 state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/proton-pass-sync"
 failures_file="$state_dir/failures"
 notify_after_failures=5
@@ -58,19 +59,70 @@ sync_logins() {
 
     : >"$work_dir/logins.jsonl"
     for vault in "${vaults[@]}"; do
+        # Only the full listing has the sites; everything else in it (passwords included) is dropped
+        # here, in the pipe, and never written.
         pass-cli item list "$vault" \
             --output json \
             --filter-type login \
             --filter-state active \
-            | jq -c '.items[]' >>"$work_dir/logins.jsonl" \
+            --show-secrets \
+            | jq -c '.items[] | {
+                id, share_id, vault_id, state, flags, create_time, modify_time, last_use_time,
+                title: .content.title,
+                host: (first(.content.content.Login.urls[]?
+                    | capture("^(?:[hH][tT][tT][pP][sS]?://)?(?:[^@/]*@)?(?<h>[^/:?#]+)").h
+                    | ascii_downcase | select(test("^[a-z0-9-]+(\\.[a-z0-9-]+)+$"))) // "")
+              }' >>"$work_dir/logins.jsonl" \
             || fail "could not list logins in vault '$vault'"
     done
 
     mkdir -p "$cache_dir"
     chmod 700 "$cache_dir"
-    jq -s . "$work_dir/logins.jsonl" >"$work_dir/entries.json"
+    fetch_icons
+    jq -s --argjson icons "$(icon_map)" \
+        'map(. + {icon: ($icons[.host] // "")})' "$work_dir/logins.jsonl" >"$work_dir/entries.json"
     chmod 600 "$work_dir/entries.json"
     mv "$work_dir/entries.json" "$cache_file"
+}
+
+# Each site's icon, fetched once from the site itself (its apple-touch-icon, else its favicon.ico) into
+# $icons_dir/<host>.png or .ico. A site without one gets <host>.none, tried again after 30 days. Best
+# effort: a failed fetch never fails the sync.
+fetch_icon() {
+    local host=$1 path tmp type
+    tmp=$(mktemp)
+    for path in apple-touch-icon.png favicon.ico; do
+        if curl -fsSL --max-time 5 --max-filesize 300000 -A "Mozilla/5.0" -o "$tmp" "https://$host/$path" 2>/dev/null; then
+            type=$(file -b --mime-type "$tmp")
+            case $type in
+            image/png) mv "$tmp" "$icons_dir/$host.png" && return 0 ;;
+            image/vnd.microsoft.icon | image/x-icon) mv "$tmp" "$icons_dir/$host.ico" && return 0 ;;
+            esac
+        fi
+    done
+    rm -f "$tmp"
+    : >"$icons_dir/$host.none"
+}
+
+fetch_icons() {
+    local host
+    mkdir -p "$icons_dir"
+    find "$icons_dir" -name '*.none' -mtime +30 -delete
+    export icons_dir
+    export -f fetch_icon
+    jq -r '.host | select(. != "")' "$work_dir/logins.jsonl" | sort -u | while read -r host; do
+        [[ -e $icons_dir/$host.png || -e $icons_dir/$host.ico || -e $icons_dir/$host.none ]] || printf '%s\n' "$host"
+    done | xargs -r -P 8 -n 1 bash -c 'fetch_icon "$1"' _ || true
+}
+
+# {"<host>": "<icon file>"} for the icons there are.
+icon_map() {
+    local file name
+    for file in "$icons_dir"/*.png "$icons_dir"/*.ico; do
+        [[ -e $file ]] || continue
+        name=${file##*/}
+        printf '%s\t%s\n' "${name%.*}" "$file"
+    done | jq -Rn '[inputs | split("\t") | {(.[0]): .[1]}] | add // {}'
 }
 
 sync_ssh() {
