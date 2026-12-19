@@ -3,8 +3,8 @@ show_hidden = true
 
 [opener]
 # One picture: open it with the rest of its folder to step through; several: just those.
-feh = [{ run = 'if [ $# -eq 1 ]; then feh -S filename --start-at "$1" "${1%/*}"; else feh "$@"; fi', orphan = true, desc = "feh" }]
-gif = [{ run = 'mpv --loop --image-display-duration=inf "$@"', orphan = true, desc = "mpv (loop)" }]
+feh = [{ run = 'set -- %s; if [ $# -eq 1 ]; then feh -S filename --start-at "$1" "$(dirname "$1")"; else feh "$@"; fi', orphan = true, desc = "feh" }]
+gif = [{ run = 'mpv --loop --image-display-duration=inf %s', orphan = true, desc = "mpv (loop)" }]
 
 [open]
 prepend_rules = [
