@@ -68,6 +68,7 @@ sync_logins() {
             --show-secrets \
             | jq -c '.items[] | {
                 id, share_id, vault_id, state, flags, create_time, modify_time, last_use_time,
+                item_type: "login",
                 title: .content.title,
                 host: (first(.content.content.Login.urls[]?
                     | capture("^(?:[hH][tT][tT][pP][sS]?://)?(?:[^@/]*@)?(?<h>[^/:?#]+)").h
