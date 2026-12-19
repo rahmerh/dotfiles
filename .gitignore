@@ -3,7 +3,8 @@ home/.config/kitty/themes/kitty-themes
 home/.config/nvim/plugin/packer_compiled.lua
 
 home/.config/yazi/flavors
-home/.config/yazi/plugins
+home/.config/yazi/plugins/*
+!home/.config/yazi/plugins/animate.yazi/
 
 .prefs
 
