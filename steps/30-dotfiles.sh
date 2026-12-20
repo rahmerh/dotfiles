@@ -6,11 +6,27 @@ critical=1
 run() {
     local package="$REPO/home" file target rel dir links=0 line
 
+    # A folder linked whole into the repo (made before --no-folding) becomes a real folder first: through it,
+    # every target would be the repo's own file, and removing it below would delete that file from the repo.
+    while IFS= read -r -d '' dir; do
+        rel=${dir#"$package"/}
+        target="$HOME/$rel"
+        if [[ -L $target && $(realpath "$target") == "$(realpath "$dir")" ]]; then
+            printf 'unfolding %s -> %s\n' "$target" "$(readlink "$target")"
+            rm -f "$target"
+            mkdir "$target"
+        fi
+    done < <(find "$package" -mindepth 1 -name __pycache__ -prune -o -type d -print0)
+
     # Real files and foreign links where a link belongs are removed first; the log keeps how a
     # replaced file differed, so nothing is lost without a trace.
     while IFS= read -r -d '' file; do
         rel=${file#"$package"/}
         target="$HOME/$rel"
+        # Never the repo's own file, reached some other way than stow's link.
+        if [[ ! -L $target && -e $target && $(realpath "$target") == "$(realpath "$file")" ]]; then
+            fail "$target is home/$rel itself (through a linked folder); not removing it"
+        fi
         # Only stow's own links (relative ones) are left; stow refuses any other link, even to the same file.
         [[ -L $target && $(readlink "$target") != /* && $target -ef $file ]] && continue
         if [[ -L $target ]]; then
