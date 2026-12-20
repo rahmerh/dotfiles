@@ -50,7 +50,7 @@ fails with the command and its last line), `put_file` (root file, only when cont
 | 10-packages | yay (from yay-bin), multilib, sway left off the login screen (`NoExtract`; it is only for the-sky's tests), repo + AUR packages (lists in the file; desktop/laptop extras); only missing ones unless `--upgrade` |
 | 12-toolchains | rustup stable + nightly and components, cargo-only tools, uv Pythons, seconv |
 | 20-restore | once, if asked: pick a NAS backup and rsync it into `~` (secrets and `~/dotfiles` excluded) |
-| 30-dotfiles | stow `home/` (real files in the way are removed, their diff logged), stale links removed, yazi plugins |
+| 30-dotfiles | stow `home/` (real files and links stow doesn't own are replaced, a file's diff logged), stale links removed, yazi plugins |
 | 32-system-files | `system/<group>/<path>` → `/<path>` as root; daemon-reload, sysctl load |
 | 34-account | groups (plugdev docker libvirt input), bash as login shell |
 | 36-git | git identity only where git has none (asked; an existing ~/.gitconfig identity is never replaced), user.useConfigOnly, pull.rebase, dotfiles remote over SSH, `.githooks` |
