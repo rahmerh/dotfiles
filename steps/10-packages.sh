@@ -3,7 +3,7 @@ critical=1
 
 repo_and_aur=(
     # Shell and CLI tools
-    neovim kitty bat eza fzf fd ripgrep jq stow tealdeer fastfetch yazi lazygit lazydocker httpie
+    neovim kitty foot bat eza fzf fd ripgrep jq stow tealdeer fastfetch yazi lazygit lazydocker httpie
     lazysql systemctl-tui proton-pass-cli-bin gamemode zoxide mcfly tree-sitter-cli cargo-edit github-cli
 
     # System
