@@ -11,7 +11,8 @@ run() {
     while IFS= read -r -d '' file; do
         rel=${file#"$package"/}
         target="$HOME/$rel"
-        [[ $target -ef $file ]] && continue
+        # Only stow's own links (relative ones) are left; stow refuses any other link, even to the same file.
+        [[ -L $target && $(readlink "$target") != /* && $target -ef $file ]] && continue
         if [[ -L $target ]]; then
             printf 'replacing link %s -> %s\n' "$target" "$(readlink "$target")"
             rm -f "$target"
