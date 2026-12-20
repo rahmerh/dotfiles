@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+
+# foot's shell integration (kitty brings its own): the folder the shell is in (OSC 7), so a new window
+# opens there, and marks around prompts and output (OSC 133), so ctrl+shift+z/x jump between prompts and
+# ctrl+shift+g pipes the last command's output. Sourced after the prompt, so _sky_prompt stays first.
+
+[[ $TERM == foot ]] || return 0
+
+_foot_marks() {
+    local path=${PWD//%/%25}
+    path=${path// /%20}
+    # shellcheck disable=SC1003 # a backslash ends each sequence, not a quote
+    printf '\e]133;D\e\\\e]7;file://%s%s\e\\\e]133;A\e\\' "$HOSTNAME" "$path"
+}
+
+[[ " ${PROMPT_COMMAND[*]} " == *" _foot_marks "* ]] || PROMPT_COMMAND+=(_foot_marks)
+# shellcheck disable=SC1003
+[[ ${PS0-} == *'\e]133;C'* ]] || PS0+='\e]133;C\e\\'
