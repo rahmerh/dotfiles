@@ -4,7 +4,7 @@ title="Projects"
 run() {
     local sky="$HOME/projects/the-sky" hub="$HOME/projects/knowledge-hub"
 
-    # The dotfiles live outside ~/projects; linked in, bode gives them a mail address like any project.
+    # The dotfiles live outside ~/projects; linked in, agora gives them a mail address like any project.
     link "$REPO" "$HOME/projects/dotfiles"
 
     if [[ ! -d $sky/.git || ! -d $hub/.git ]] && ! has_github_ssh; then
