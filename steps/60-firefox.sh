@@ -1,5 +1,7 @@
 title="Firefox"
 
+. "$REPO/lib/nas.sh"
+
 # Extensions, installed by policy for every profile (addons.mozilla.org slug = extension id).
 extensions=(
     sponsorblock=sponsorBlocker@ajay.app
@@ -33,7 +35,7 @@ user_prefs=(
 )
 
 # Velo, the user's own one-line theme: a private repo on the NAS, also the project's working copy.
-velo_repo="bas@192.168.178.81:/volume1/backups/bas/git/velo.git"
+velo_repo="$NAS:$NAS_ROOT/git/velo.git"
 velo_dir="$HOME/projects/velo"
 
 ask() {
