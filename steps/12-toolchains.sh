@@ -12,11 +12,6 @@ seconv_version=5.1.0
 rust_toolchains() {
     local toolchains installed
     toolchains="$(rustup toolchain list)"
-    if [[ $toolchains != *stable* ]]; then
-        say "Installing Rust stable"
-        live rustup default stable
-        changed "installed Rust stable"
-    fi
     if [[ $toolchains != *nightly* ]]; then
         say "Installing Rust nightly"
         live rustup toolchain install nightly --profile minimal

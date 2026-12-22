@@ -47,8 +47,8 @@ fails with the command and its last line), `put_file` (root file, only when cont
 
 | Step | Does |
 |---|---|
-| 10-packages | yay (from yay-bin), multilib, sway left off the login screen (`NoExtract`; it is only for the-sky's tests), repo + AUR packages (lists in the file; desktop/laptop extras); only missing ones unless `--upgrade` |
-| 12-toolchains | rustup stable + nightly and components, cargo-only tools, uv Pythons, seconv |
+| 10-packages | yay (from yay-bin), multilib, rustup with a default Rust stable (AUR builds need cargo), sway left off the login screen (`NoExtract`; it is only for the-sky's tests), repo + AUR packages (lists in the file; desktop/laptop extras); only missing ones unless `--upgrade` |
+| 12-toolchains | Rust nightly and components, cargo-only tools, uv Pythons, seconv |
 | 20-restore | once, if asked: pick a NAS backup and rsync it into `~` (secrets and `~/dotfiles` excluded) |
 | 30-dotfiles | stow `home/` (folders linked whole into the repo made real folders first; real files and links stow doesn't own are replaced, a file's diff logged; never a repo file itself), stale links removed, yazi plugins |
 | 32-system-files | `system/<group>/<path>` → `/<path>` as root; daemon-reload, sysctl load |

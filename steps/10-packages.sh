@@ -82,6 +82,20 @@ hide_sessions() {
     fi
 }
 
+# AUR packages built with cargo (driftwm) need a default Rust toolchain, so rustup and Rust stable
+# come before the other packages.
+rust_default() {
+    if ! command -v rustup >/dev/null; then
+        say "Installing rustup"
+        live yay -Syu "${yay_flags[@]}" rustup
+        changed "installed rustup"
+    fi
+    rustup default >/dev/null 2>&1 && return 0
+    say "Installing Rust stable"
+    live rustup default stable
+    changed "installed Rust stable"
+}
+
 # Steam needs a Vulkan driver. Left to yay, CachyOS answers with mesa-git, which conflicts with mesa;
 # so when none is installed yet, the one for this machine's GPU is picked here.
 vulkan_drivers() {
@@ -108,6 +122,7 @@ run() {
     install_yay
     enable_multilib
     hide_sessions
+    rust_default
 
     mapfile -t drivers < <(vulkan_drivers)
     wanted=("${repo_and_aur[@]}" "${drivers[@]}")
