@@ -27,10 +27,8 @@ ensure_nas_key() {
     esac
 
     terminal_begin "Let the NAS accept this machine's backup key (asks for the NAS password)"
-    on_terminal sudo ssh-copy-id -i "$NAS_KEY.pub" "$NAS" || {
-        terminal_end
-        fail "ssh-copy-id to $NAS failed (session in the log)"
-    }
+    on_terminal sudo ssh-copy-id -i "$NAS_KEY.pub" "$NAS" \
+        || fail "ssh-copy-id to $NAS failed (session in the log)"
     terminal_end
 
     out="$(nas true 2>&1)" || fail "the NAS still refuses the backup key: $out"

@@ -35,8 +35,9 @@ Code: `apply` (runner), `lib/` (UI, step helpers), `steps/` (one file per step),
 failure stops the rest). Helpers in `lib/step.sh`: `say` (current activity), `changed`, `note`
 (shown after the run), `skip <reason>`, `fail <reason>`, `live <cmd>` (shows its latest output line;
 fails with the command and its last line), `put_file` (root file, only when content or mode differs; the log keeps the old mode and a diff),
-`put_user_file` (also logs a diff), `enable_unit [--user] [--boot]`, `link`, `clone`, `terminal_begin/end` +
-`on_terminal <cmd>` (recorded into the log with `script`), `stamp_matches/stamp_set`.
+`put_user_file` (also logs a diff), `enable_unit [--user] [--boot]`, `link`, `clone`, `terminal_begin/end` (tracing off
+in between; `fail`/`skip` give the terminal back themselves) + `on_terminal <cmd>` (recorded into the log
+with `script`), `login_on_terminal <service> <hint> <check...> -- <login...>` (the login steps), `stamp_matches/stamp_set`.
 - A step's result: failed (non-zero exit), skipped (`skip`), changed (any `changed`), else up to date.
   Every change must go through a check first, so a second run reports "up to date".
 - `sudo` in steps is `lib/bin/sudo` (first on PATH, also for yay/makepkg): `sudo -n`, so a missing

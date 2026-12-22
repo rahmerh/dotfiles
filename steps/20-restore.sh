@@ -44,19 +44,11 @@ run() {
     mapfile -t hosts <<<"$hosts"
 
     terminal_begin "Pick the backup to restore"
-    { set +x; } 2>/dev/null
-    ui_choose "Restore from which machine's backup?" "${hosts[@]}" || {
-        terminal_end
-        fail "no backup picked"
-    }
+    ui_choose "Restore from which machine's backup?" "${hosts[@]}" || fail "no backup picked"
     host=$REPLY
     mapfile -t entries < <(nas "ls -A $NAS_ROOT/$host")
-    ui_pick_many "Leave anything out?" "${entries[@]}" || {
-        terminal_end
-        fail "no answer to what to leave out"
-    }
+    ui_pick_many "Leave anything out?" "${entries[@]}" || fail "no answer to what to leave out"
     leave_out=$REPLY
-    set -x
     terminal_end
 
     while IFS= read -r entry; do

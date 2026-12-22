@@ -29,8 +29,10 @@ note() {
     printf '== note: %s\n' "$*"
 }
 
-# skip <reason>: the step can't do its work on this machine yet; ends the step.
+# skip <reason>: the step can't do its work on this machine yet; ends the step (and gives back the
+# terminal if it holds it).
 skip() {
+    terminal_end
     status_line skip "$*"
     printf '== skipped: %s\n' "$*"
     exit 0
@@ -38,6 +40,7 @@ skip() {
 
 # fail <reason>: ends the step as failed. The reason is shown on the panel, so it must say why.
 fail() {
+    terminal_end
     status_line fail "$*"
     printf '== FAILED: %s\n' "$*"
     exit 1
@@ -91,6 +94,10 @@ live() {
 }
 
 # terminal_begin <why> / terminal_end: the panel steps aside and this step gets the terminal.
+# Tracing is off in between (the prompts' drawing code would flood the log); fail and skip call
+# terminal_end themselves, so an early exit needs no cleanup.
+TERMINAL_HELD=0
+
 terminal_begin() {
     [[ ${DOTFILES_TTY:-0} == 1 ]] || fail "$1: needs a person at a terminal, run ./apply from one"
     status_line tty "$1"
@@ -98,10 +105,39 @@ terminal_begin() {
         sleep 0.1
     done
     rm -f "$STEP_STATUS.granted"
+    TERMINAL_HELD=1
+    { set +x; } 2>/dev/null
 }
 
 terminal_end() {
+    ((TERMINAL_HELD)) || return 0
+    TERMINAL_HELD=0
     status_line untty ""
+    set -x
+}
+
+# login_on_terminal <service> <hint> <check-cmd...> -- <login-cmd...>: logs in to a service on the
+# terminal unless check-cmd says it is logged in already. Asks first ("Log in to <service> now?
+# (<hint>)"); a no skips the step. Only in the desktop session, where the keyring is unlocked.
+login_on_terminal() {
+    local service=$1 hint=$2 check=()
+    shift 2
+    while [[ $1 != -- ]]; do
+        check+=("$1")
+        shift
+    done
+    shift
+
+    "${check[@]}" && return 0
+    in_desktop_session || skip "log in from the desktop: run ./apply again in niri"
+
+    terminal_begin "Log in to $service"
+    ui_confirm "Log in to $service now? ($hint)" || skip "not logged in; run ./apply again to log in"
+    on_terminal "$@" || fail "$1 login to $service failed (session in the $STEP_NAME log)"
+    terminal_end
+
+    "${check[@]}" || fail "still not logged in to $service after logging in"
+    changed "logged in to $service"
 }
 
 # on_terminal <cmd...>: runs a command on the terminal (between terminal_begin/end), recording the

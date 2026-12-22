@@ -4,34 +4,19 @@ title="Proton Pass"
 # which the proton-pass user services can't see and which a reboot clears.
 export PROTON_PASS_LINUX_KEYRING=dbus
 
+pass_logged_in() {
+    pass-cli info >/dev/null 2>&1
+}
+
 run() {
-    local fresh=0
-
-    if ! pass-cli info >/dev/null 2>&1; then
-        in_desktop_session || skip "log in from the desktop: run ./apply again in niri"
-        terminal_begin "Log in to Proton Pass"
-        { set +x; } 2>/dev/null
-        if ! ui_confirm "Log in to Proton Pass now? (passwords, SSH keys)"; then
-            set -x
-            terminal_end
-            skip "not logged in; run ./apply again to log in"
-        fi
-        set -x
-        if ! on_terminal pass-cli login --interactive; then
-            terminal_end
-            fail "pass-cli login failed (session in the 50-proton-pass log)"
-        fi
-        terminal_end
-        pass-cli info >/dev/null || fail "pass-cli still isn't logged in after logging in"
-        changed "logged in to Proton Pass"
-        fresh=1
-    fi
-
     local before=$CHANGES
+
+    login_on_terminal "Proton Pass" "passwords, SSH keys" pass_logged_in -- pass-cli login --interactive
     enable_unit --user proton-pass-ssh-agent.service proton-pass-sync.timer
 
-    # The hourly timer keeps the password cache and SSH config in sync; sync now only when it's new.
-    if ((fresh || CHANGES > before)); then
+    # The hourly timer keeps the password cache and SSH config in sync; sync now only after a new
+    # login or when the timer is new.
+    if ((CHANGES > before)); then
         say "Syncing logins and SSH config"
         "$HOME/.local/bin/proton-pass-sync"
         changed "synced logins and SSH config"

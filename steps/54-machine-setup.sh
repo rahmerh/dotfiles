@@ -31,13 +31,9 @@ run() {
     mapfile -t projects <<<"$projects"
 
     terminal_begin "Pick the projects to leave out"
-    { set +x; } 2>/dev/null
-    ui_pick_many "Leave any projects off this machine?" "${projects[@]}" || {
-        terminal_end
-        fail "no answer to which projects to leave out"
-    }
+    ui_pick_many "Leave any projects off this machine?" "${projects[@]}" \
+        || fail "no answer to which projects to leave out"
     leave_out="${REPLY//$'\n'/, }"
-    set -x
     terminal_end
 
     prompt="Set up this machine: follow setup.md from step 1. This run is unattended (claude -p from
