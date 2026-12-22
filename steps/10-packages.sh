@@ -16,7 +16,7 @@ repo_and_aur=(
 
     # Apps
     firefox feh nvidia-container-toolkit pinta protonmail-bridge ripdrag spotify zsa-keymapp-bin
-    discord steam
+    discord steam teamspeak
 
     # Window manager and login
     niri driftwm rofi gnome-keyring gtk-layer-shell python python-gobject python-markdown-it-py quickshell
