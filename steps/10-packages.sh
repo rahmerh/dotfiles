@@ -68,7 +68,7 @@ enable_multilib() {
 }
 
 # Sway is only there for the-sky's headless desktop tests: pacman leaves out its login-screen entry,
-# so SDDM offers niri and driftwm alone.
+# so SDDM offers niri alone.
 hide_sessions() {
     local entry=usr/share/wayland-sessions/sway.desktop
     if ! grep -q "^NoExtract *= *$entry\$" /etc/pacman.conf; then
@@ -82,7 +82,7 @@ hide_sessions() {
     fi
 }
 
-# AUR packages built with cargo (driftwm) need a default Rust toolchain, so rustup and Rust stable
+# AUR packages built with cargo need a default Rust toolchain, so rustup and Rust stable
 # come before the other packages.
 rust_default() {
     if ! command -v rustup >/dev/null; then
