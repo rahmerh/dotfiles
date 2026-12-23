@@ -1,0 +1,169 @@
+#!/usr/bin/env bash
+
+# Tests steps/30-dotfiles.sh on a home that already has files, in temp folders with a made-up home/. Real stow
+# and lib/step.sh; only the yazi plugins (network) are left out.
+#
+#   test/dotfiles [word...]    all tests, or those whose name contains a word
+
+set -uo pipefail
+
+. "$(dirname -- "${BASH_SOURCE[0]}")/lib.sh"
+
+real_home="$(realpath "$HOME")"
+
+fresh_machine() {
+    export HOME="$T/home" REPO="$T/home/dotfiles"
+    package="$REPO/home"
+    write "$package/.bashrc" "repo bashrc"
+    write "$package/.config/foo/bar" "repo bar"
+    write "$package/.config/foo/baz" "repo baz"
+}
+
+# shellcheck disable=SC2329 # called by run_step and the step
+fake_outside() {
+    yazi_plugins() { :; }
+}
+
+# The step deletes files: never let it near the real home or repo.
+dotfiles_step() {
+    local dir
+    for dir in "$HOME" "$REPO"; do
+        dir="$(realpath "$dir")"
+        [[ $dir == "$(realpath "$T")"/* && $dir != "$real_home" && $dir != "$SOURCE_DIR" ]] \
+            || die "refusing to run on $dir"
+    done
+    run_step 30-dotfiles
+}
+
+# is_stowed <path in home/>: a relative link straight to the repo's file.
+is_stowed() {
+    [[ -L $HOME/$1 && $(readlink "$HOME/$1") != /* && $HOME/$1 -ef $package/$1 ]] || die "not stow's link: ~/$1"
+}
+
+repo_is_untouched() {
+    has_content "$package/.bashrc" "repo bashrc"
+    has_content "$package/.config/foo/bar" "repo bar"
+    has_content "$package/.config/foo/baz" "repo baz"
+}
+
+test_empty_home_gets_a_link_per_file_and_no_linked_folder() {
+    # Act
+    dotfiles_step
+    # Assert
+    step_succeeded
+    is_stowed .bashrc
+    is_stowed .config/foo/bar
+    is_stowed .config/foo/baz
+    [[ ! -L $HOME/.config && ! -L $HOME/.config/foo ]] || die "a folder was linked"
+}
+
+test_real_file_is_replaced_and_the_log_holds_how_it_differed() {
+    # Arrange
+    write "$HOME/.bashrc" "my own bashrc"
+    # Act
+    dotfiles_step
+    # Assert
+    step_succeeded
+    is_stowed .bashrc
+    grep -qxF -- "-my own bashrc" "$STEP_LOG" || die "the old content is not in the log"
+}
+
+test_link_to_somewhere_else_is_replaced() {
+    # Arrange
+    write "$T/elsewhere" "not ours"
+    ln -s "$T/elsewhere" "$HOME/.bashrc"
+    # Act
+    dotfiles_step
+    # Assert
+    step_succeeded
+    is_stowed .bashrc
+    has_content "$T/elsewhere" "not ours"
+}
+
+test_absolute_link_to_the_same_file_is_replaced() {
+    # Arrange
+    ln -s "$package/.bashrc" "$HOME/.bashrc"
+    # Act
+    dotfiles_step
+    # Assert
+    step_succeeded
+    is_stowed .bashrc
+    repo_is_untouched
+}
+
+test_folder_linked_whole_into_the_repo_becomes_a_real_folder_of_links() {
+    # Arrange
+    mkdir "$HOME/.config"
+    ln -s ../dotfiles/home/.config/foo "$HOME/.config/foo"
+    # Act
+    dotfiles_step
+    # Assert
+    step_succeeded
+    [[ ! -L $HOME/.config/foo ]] || die "the folder is still a link"
+    is_stowed .config/foo/bar
+    is_stowed .config/foo/baz
+    repo_is_untouched
+}
+
+test_home_that_is_the_repos_own_folder_fails_and_keeps_the_repo() {
+    # Arrange
+    REPO="$T/repo"
+    mv "$HOME/dotfiles" "$REPO"
+    package="$REPO/home"
+    rmdir "$HOME"
+    ln -s "$package" "$HOME"
+    # Act
+    dotfiles_step
+    # Assert
+    step_failed
+    reported fail "itself (through a linked folder)"
+    repo_is_untouched
+}
+
+test_folder_where_a_files_link_belongs_fails_and_is_named() {
+    # Arrange
+    write "$HOME/.bashrc/inside"
+    # Act
+    dotfiles_step
+    # Assert
+    step_failed
+    reported fail "$HOME/.bashrc is a directory"
+    exists "$HOME/.bashrc/inside"
+}
+
+test_file_where_a_folder_belongs_fails_with_stows_message() {
+    # Arrange
+    write "$HOME/.config/foo" "a plain file"
+    # Act
+    dotfiles_step
+    # Assert
+    step_failed
+    reported fail "over existing target .config/foo"
+    has_content "$HOME/.config/foo" "a plain file"
+}
+
+test_link_of_a_file_that_left_the_repo_is_removed_and_other_broken_links_stay() {
+    # Arrange
+    mkdir -p "$HOME/.config/foo"
+    ln -s ../../dotfiles/home/.config/foo/gone "$HOME/.config/foo/gone"
+    ln -s /nowhere/at/all "$HOME/.config/foo/broken"
+    # Act
+    dotfiles_step
+    # Assert
+    step_succeeded
+    missing "$HOME/.config/foo/gone"
+    [[ -L $HOME/.config/foo/broken ]] || die "someone else's broken link was removed"
+}
+
+test_second_run_changes_nothing() {
+    # Arrange
+    dotfiles_step
+    step_succeeded
+    # Act
+    dotfiles_step
+    # Assert
+    step_succeeded
+    not_reported change
+}
+
+run_tests "$@"

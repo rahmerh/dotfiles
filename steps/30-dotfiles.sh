@@ -4,7 +4,7 @@ critical=1
 # Links every file in home/ into $HOME (GNU Stow, one link per file, never whole folders).
 # Python caches (kitty compiles its tab_bar.py inside the repo) are left out.
 run() {
-    local package="$REPO/home" file target rel dir links=0 line
+    local package="$REPO/home" file target rel dir links=0 line out
 
     # A folder linked whole into the repo (made before --no-folding) becomes a real folder first: through it,
     # every target would be the repo's own file, and removing it below would delete that file from the repo.
@@ -41,10 +41,12 @@ run() {
         fi
     done < <(find "$package" -name __pycache__ -prune -o -type f -print0)
 
+    out="$(stow --dir="$REPO" --target="$HOME" --no-folding --ignore=__pycache__ --verbose=1 home 2>&1)" \
+        || fail "stow linked nothing: $(grep -v '^LINK:' <<<"$out")"
     while IFS= read -r line; do
         printf '%s\n' "$line"
         if [[ $line == LINK:* ]]; then links=$((links + 1)); fi
-    done < <(stow --dir="$REPO" --target="$HOME" --no-folding --ignore=__pycache__ --verbose=1 home 2>&1)
+    done <<<"$out"
     if ((links)); then changed "linked $links files"; fi
 
     # Links left behind by files that left the repo.
