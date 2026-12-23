@@ -158,6 +158,16 @@ window-rule {
     default-window-height { proportion 0.75; }
 }
 
+// Jeeves' panel: what he shows, beside his window. Jeeves moves his own window aside for it (jeeves docs/panel.md).
+window-rule {
+    match app-id="^jeeves-panel$"
+    open-floating true
+    open-focused false
+    default-column-width { proportion 0.375; }
+    default-window-height { proportion 0.75; }
+    default-floating-position x=100 y=0 relative-to="right"
+}
+
 // Android emulator: its side toolbar is a separate floating window that opens mid-screen; park it in the corner.
 window-rule {
     match app-id="^Emulator$" title="^Emulator$"
