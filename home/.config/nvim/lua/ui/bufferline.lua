@@ -48,11 +48,19 @@ function M.setup()
         callback = apply_highlights,
     })
 
-    vim.api.nvim_create_autocmd({ "BufModifiedSet", "BufWritePost", "BufEnter", "BufAdd", "BufDelete" }, {
+    local function redraw()
+        vim.cmd.redrawtabline()
+    end
+
+    vim.api.nvim_create_autocmd({ "BufWritePost", "BufEnter", "BufAdd", "BufDelete" }, {
         group = group,
-        callback = function()
-            vim.cmd.redrawtabline()
-        end,
+        callback = redraw,
+    })
+
+    vim.api.nvim_create_autocmd("OptionSet", {
+        group = group,
+        pattern = "modified",
+        callback = redraw,
     })
 end
 
