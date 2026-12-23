@@ -60,10 +60,15 @@ step_on_err() {
     status_line fail "'${cmd:0:80}' exited $code (${BASH_SOURCE[1]##*/}:${BASH_LINENO[0]})"
 }
 
-# live <cmd...>: runs a command, showing its latest output line on the panel. Output goes to the log.
-# When the command fails, the step fails with the command and its last line of output.
+# live [--allow <code>]... <cmd...>: runs a command, showing its latest output line on the panel. Output
+# goes to the log. When the command fails, the step fails with the command and its last line of output; an
+# allowed exit code is returned to the caller instead.
 live() {
-    local line code last
+    local line code last allowed=' '
+    while [[ $1 == --allow ]]; do
+        allowed+="$2 "
+        shift 2
+    done
     {
         code=0
         "$@" 2>&1 || code=$?
@@ -89,6 +94,7 @@ live() {
     rm -f "$STEP_STATUS.exit"
     : >"$STEP_STATUS.live"
     if ((code != 0)); then
+        [[ $allowed == *" $code "* ]] && return "$code"
         fail "$1 exited $code: ${last:-no output}"
     fi
 }

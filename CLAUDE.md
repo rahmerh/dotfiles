@@ -33,8 +33,8 @@ Code: `apply` (runner), `lib/` (UI, step helpers), `steps/` (one file per step),
 `/dev/null` and output into its log. A step sets `title=` and defines `run()`; optionally `ask()`
 (questions, asked before the run), `applies()` (false: left out on this machine) and `critical=1` (a
 failure stops the rest). Helpers in `lib/step.sh`: `say` (current activity), `changed`, `note`
-(shown after the run), `skip <reason>`, `fail <reason>`, `live <cmd>` (shows its latest output line;
-fails with the command and its last line), `put_file` (root file, only when content or mode differs; the log keeps the old mode and a diff),
+(shown after the run), `skip <reason>`, `fail <reason>`, `live [--allow <code>]... <cmd>` (shows its latest output line;
+fails with the command and its last line, but returns an allowed exit code), `put_file` (root file, only when content or mode differs; the log keeps the old mode and a diff),
 `put_user_file` (also logs a diff), `enable_unit [--user] [--boot]`, `link`, `clone`, `terminal_begin/end` (tracing off
 in between; `fail`/`skip` give the terminal back themselves) + `on_terminal <cmd>` (recorded into the log
 with `script`), `login_on_terminal <service> <hint> <check...> -- <login...>` (the login steps), `stamp_matches/stamp_set`.
@@ -82,6 +82,9 @@ short terminals. Ctrl-C sends INT, then TERM, to the running step's process tree
   the script's `expected_skips`. Step logs are copied to
   `~/.local/state/dotfiles-fresh-install/`. It can't test the desktop session or hardware.
 - `test/dotfiles`: the Dotfiles step on homes that already have files (temp folders, real stow). Seconds.
+- `test/backups`: restore, the Backups step and `backup-system` in a container without a network, the NAS a
+  folder in it. Seconds. Both take words to pick tests by name and share `test/lib.sh`; run the one whose step
+  (or `lib/step.sh`) you touch.
 - `test/vm [--snapshot|--reset|--delete]`: a quickemu CachyOS VM (SDL window, VirGL) for the whole flow by
   hand; config in `~/.local/share/dotfiles-vm/`. It uses the real NAS, GitHub, Proton Pass and Claude.
 

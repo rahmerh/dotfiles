@@ -59,16 +59,13 @@ run() {
     done
 
     say "Restoring $host's home (adds and overwrites, deletes nothing)"
+    # 23/24: some files could not be read or vanished on the NAS; the rest came back.
     code=0
-    live sudo rsync -aH --stats --info=name0,progress0 \
+    live --allow 23 --allow 24 sudo rsync -aH --stats --info=name0,progress0 \
         --chown="$(id -un):$(id -gn)" \
         -e "ssh -i $NAS_KEY -o BatchMode=yes" \
         "${excludes[@]}" \
         "$NAS:$NAS_ROOT/$host/" "$HOME/" || code=$?
-    # 23/24: some files could not be read or vanished on the NAS; the rest came back.
-    if ((code != 0 && code != 23 && code != 24)); then
-        fail "rsync from $NAS:$NAS_ROOT/$host/ exited $code"
-    fi
     ((code)) && note "Restore: rsync exit $code, some files were not restored (listed in the 20-restore log)"
 
     # Leaving out .env* also left out tracked files like .env.example: put those back from git.

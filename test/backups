@@ -1,0 +1,240 @@
+#!/usr/bin/env bash
+
+# Tests restoring from and backing up to the NAS: steps/20-restore.sh, steps/44-backups.sh and backup-system.
+# Runs in a throwaway container without a network: the NAS is a folder in it, reached through a fake ssh
+# that runs its command locally. The rest is real: rsync, lib/step.sh, the fixed paths of backup-system.
+#
+#   test/backups [word...]    all tests, or those whose name contains a word
+
+set -uo pipefail
+
+if [[ ${BACKUPS_TEST_CONTAINER-} != 1 ]]; then
+    set -e
+    repo="$(realpath "$(dirname -- "${BASH_SOURCE[0]}")/..")"
+    image=dotfiles-backups-test
+    docker build --quiet --tag "$image" - >/dev/null <<'EOF'
+FROM cachyos/cachyos-v3:latest
+RUN pacman -Syu --noconfirm --needed rsync git
+EOF
+    exec docker run --rm --network none --hostname this-machine --env BACKUPS_TEST_CONTAINER=1 \
+        --volume "$repo:/repo:ro" "$image" /repo/test/backups "$@"
+fi
+[[ -f /.dockerenv ]] || {
+    echo "test/backups: not in its container" >&2
+    exit 1
+}
+
+. "$(dirname -- "${BASH_SOURCE[0]}")/lib.sh"
+
+nas_backups=/volume1/backups/bas
+backup_state=/var/lib/backup-system
+
+cat >/usr/local/bin/sudo <<'EOF'
+#!/bin/bash
+exec "$@"
+EOF
+cat >/usr/local/bin/ssh <<'EOF'
+#!/bin/bash
+while [[ $1 == -* ]]; do shift 2; done
+shift
+exec bash -c "$*"
+EOF
+# The real rsync; FAKE_RSYNC_EXIT is what the calling side then exits with.
+cat >/usr/local/bin/rsync <<'EOF'
+#!/bin/bash
+/usr/bin/rsync "$@"
+code=$?
+[[ " $* " == *" --server "* ]] && exit "$code"
+exit "${FAKE_RSYNC_EXIT:-$code}"
+EOF
+chmod +x /usr/local/bin/{sudo,ssh,rsync}
+
+fresh_machine() {
+    rm -rf "$nas_backups" "$backup_state"
+    export HOME="$T/home" REPO="$T/repo"
+    mkdir -p "$HOME" "$REPO" "$nas_backups/old-pc/.config" /root/.ssh
+    ln -s "$SOURCE_DIR/lib" "$REPO/lib"
+    touch /root/.ssh/backup-system
+    picked=''
+}
+
+# shellcheck disable=SC2329 # called by run_step and the step
+fake_outside() {
+    terminal_begin() { :; }
+    terminal_end() { :; }
+    ui_choose() { REPLY=old-pc; }
+    ui_pick_many() { REPLY=$picked; }
+    enable_unit() { :; }
+}
+
+set_pref() { printf '%s\n' "$1" >>"$REPO/.prefs"; }
+backup_system() { "$SOURCE_DIR/system/system-backup/usr/local/bin/backup-system"; }
+
+# a_backup_config: a config that mirrors the home to this machine's folder on the NAS.
+a_backup_config() {
+    mkdir -p "$backup_state"
+    printf '%s\n' "DESTINATION=nas:$nas_backups/this-machine" "BACKUP_DIRS=$HOME/" \
+        SSH_KEY_FILE=/root/.ssh/backup-system >"$backup_state/config"
+}
+
+partly_failed_restore() {
+    # Arrange
+    set_pref backup_restore=pending
+    write "$nas_backups/old-pc/notes.txt"
+    export FAKE_RSYNC_EXIT=$1
+    # Act
+    run_step 20-restore
+    # Assert
+    step_succeeded
+    exists "$HOME/notes.txt"
+    reported note "some files were not restored"
+    is_equal "$(<"$REPO/.prefs")" "backup_restore=old-pc $(date +%F)"
+}
+
+test_restore_with_unreadable_files_finishes_and_says_so() { partly_failed_restore 23; }
+test_restore_with_vanished_files_finishes_and_says_so() { partly_failed_restore 24; }
+
+test_restore_that_breaks_off_fails_and_stays_pending() {
+    # Arrange
+    set_pref backup_restore=pending
+    export FAKE_RSYNC_EXIT=12
+    # Act
+    run_step 20-restore
+    # Assert
+    step_failed
+    reported fail "exited 12"
+    is_equal "$(<"$REPO/.prefs")" "backup_restore=pending"
+}
+
+test_restore_leaves_secrets_and_this_repo_on_the_nas() {
+    # Arrange
+    local secret secrets=(
+        dotfiles/apply .claude-auth/token .claude-auth.json .ssh/id_ed25519 .gnupg/key .password-store/bank.gpg
+        .local/share/keyrings/login.keyring .local/share/proton-pass-cli/session .local/share/protonmail/vault
+        .config/gh/hosts.yml projects/app/.env projects/app/deep/.env projects/app/.env.production
+    )
+    set_pref backup_restore=pending
+    for secret in "${secrets[@]}"; do write "$nas_backups/old-pc/$secret"; done
+    write "$nas_backups/old-pc/projects/app/main.c"
+    # Act
+    run_step 20-restore
+    # Assert
+    step_succeeded
+    exists "$HOME/projects/app/main.c"
+    for secret in "${secrets[@]}"; do missing "$HOME/$secret"; done
+}
+
+test_restore_leaves_out_what_was_picked() {
+    # Arrange
+    set_pref backup_restore=pending
+    write "$nas_backups/old-pc/Videos/film.mkv"
+    write "$nas_backups/old-pc/my games/save"
+    write "$nas_backups/old-pc/notes.txt"
+    picked=$'Videos\nmy games'
+    # Act
+    run_step 20-restore
+    # Assert
+    step_succeeded
+    exists "$HOME/notes.txt"
+    missing "$HOME/Videos"
+    missing "$HOME/my games"
+}
+
+test_restore_deletes_nothing_that_is_only_in_the_home() {
+    # Arrange
+    set_pref backup_restore=pending
+    write "$nas_backups/old-pc/Documents/old.txt"
+    write "$HOME/Documents/new.txt" "made here"
+    # Act
+    run_step 20-restore
+    # Assert
+    step_succeeded
+    exists "$HOME/Documents/old.txt"
+    has_content "$HOME/Documents/new.txt" "made here"
+}
+
+test_restore_puts_a_tracked_env_example_back_from_git() {
+    # Arrange
+    local app="$nas_backups/old-pc/projects/app"
+    set_pref backup_restore=pending
+    write "$app/.env.example" "KEY="
+    git -C "$app" init --quiet
+    git -C "$app" add .
+    git -C "$app" -c user.name=test -c user.email=test@example.invalid commit --quiet -m test
+    # Act
+    run_step 20-restore
+    # Assert
+    step_succeeded
+    has_content "$HOME/projects/app/.env.example" "KEY="
+}
+
+test_backups_refuse_to_switch_on_while_a_restore_is_pending() {
+    # Arrange
+    set_pref backup_restore=pending
+    # Act
+    run_step 44-backups
+    # Assert
+    step_failed
+    reported fail "restore from the NAS hasn't finished"
+    missing "$backup_state/config"
+}
+
+test_backup_with_the_written_config_leaves_out_every_exclude() {
+    # Arrange
+    local exclude path paths=()
+    mapfile -t excludes < <(. "$SOURCE_DIR/steps/44-backups.sh" && printf '%s\n' "${backup_excludes[@]}")
+    for exclude in "${excludes[@]}"; do
+        path=${exclude//\*/x}
+        [[ $path == *.jsonl ]] || path="${path%/}/file"
+        paths+=("$path")
+        write "$HOME$path"
+    done
+    write "$HOME/Documents/kept.txt"
+    run_step 44-backups
+    step_succeeded
+    # Act
+    backup_system
+    # Assert
+    exists "$nas_backups/this-machine/Documents/kept.txt"
+    for path in "${paths[@]}"; do missing "$nas_backups/this-machine$path"; done
+}
+
+test_backup_with_the_written_config_only_touches_this_machines_folder() {
+    # Arrange
+    write "$nas_backups/old-pc/notes.txt" "from the old pc"
+    write "$HOME/notes.txt" "from here"
+    run_step 44-backups
+    step_succeeded
+    # Act
+    backup_system
+    # Assert
+    has_content "$nas_backups/this-machine/notes.txt" "from here"
+    has_content "$nas_backups/old-pc/notes.txt" "from the old pc"
+}
+
+test_failed_backup_reports_an_error_and_is_tried_again() {
+    # Arrange
+    a_backup_config
+    if FAKE_RSYNC_EXIT=12 backup_system; then die "backup-system should have failed"; fi
+    is_equal "$(cut -f2 "$backup_state/status")" error
+    missing "$backup_state/last-success"
+    write "$HOME/notes.txt"
+    # Act
+    backup_system
+    # Assert
+    exists "$nas_backups/this-machine/notes.txt"
+    is_equal "$(cut -f2 "$backup_state/status")" completed
+}
+
+test_second_backup_on_the_same_day_does_nothing() {
+    # Arrange
+    a_backup_config
+    backup_system
+    write "$HOME/later.txt"
+    # Act
+    backup_system
+    # Assert
+    missing "$nas_backups/this-machine/later.txt"
+}
+
+run_tests "$@"
