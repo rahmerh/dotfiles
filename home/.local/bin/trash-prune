@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# Keeps the trash (trash-cli) from growing forever. Run daily by trash-prune.timer:
+# Keeps the trash (trash-cli) from growing forever. Run daily by housekeeping (housekeeping.timer):
 # - wipes everything trashed more than TRASH_MAX_AGE_DAYS ago (default 7);
 # - then, while the home trash is still over TRASH_MAX_GB (default 50), wipes the oldest item.
 # Wiped items are gone for good.
