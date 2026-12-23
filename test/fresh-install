@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
 
 # Runs ./apply twice on a fresh CachyOS install in a throwaway systemd container: the first run
-# catches what breaks on a new machine, the second what isn't idempotent (it should change nothing).
+# catches what breaks on a new machine, the second what isn't idempotent. Fails when a step fails, when
+# the second run changes anything, and when a step is skipped that isn't in expected_skips.
+#
 # It runs this working tree, uncommitted changes included, unattended: without a terminal apply
 # prints one line per step, and its questions are answered through a seeded .prefs.
 #
 #   test/fresh-install [--desktop] [--no-ssh-agent] [--keep]
 #
 #   --desktop       test the desktop setup instead of the laptop one
-#   --no-ssh-agent  don't share this session's SSH agent; private repo clones will then fail
+#   --no-ssh-agent  don't share this session's SSH agent; the Projects step is then skipped
 #   --keep          leave the container running afterwards (docker exec -it <name> bash)
 #
 # Not testable in a container: the graphical session (SDDM, niri), the keyring pass-cli keeps its
@@ -32,6 +34,9 @@ machine_type=laptop
 share_agent=1
 keep=0
 
+# Steps (by title) a container can't do: these logins need the desktop session.
+expected_skips=("Proton Pass" "GitHub CLI" "Claude Code")
+
 while (($#)); do
     case "$1" in
         --desktop) machine_type=desktop ;;
@@ -46,8 +51,8 @@ while (($#)); do
 done
 
 log_dir="${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles-fresh-install"
-log_file="$log_dir/$(date +%F-%H%M%S)-$machine_type.log"
-logs_dir="$log_dir/$(date +%F-%H%M%S)-$machine_type-runs"
+log_base="$log_dir/$(date +%F-%H%M%S)-$machine_type"
+logs_dir="$log_base-runs"
 mkdir -p "$log_dir"
 
 # shellcheck disable=SC2329 # invoked by the EXIT trap
@@ -78,7 +83,9 @@ if [[ -d /var/cache/pacman/pkg ]]; then
 fi
 
 agent_env=()
-if ((share_agent)); then
+if ((!share_agent)); then
+    expected_skips+=("Projects")
+else
     if [[ ! -S ${SSH_AUTH_SOCK-} ]]; then
         print_error "No SSH agent to share (SSH_AUTH_SOCK); pass --no-ssh-agent to test without one"
         exit 1
@@ -149,26 +156,56 @@ apply_in_container() {
         --env "XDG_RUNTIME_DIR=/run/user/$uid" \
         --env "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$uid/bus" \
         "${agent_env[@]}" \
-        "$container" bash --login -c ./apply </dev/null 2>&1 | tee -a "$log_file"
+        "$container" bash --login -c ./apply </dev/null 2>&1 | tee "$1"
+}
+
+# Prints the step lines of a run's output ("<state> <title, 20 wide> <detail>") that shouldn't be
+# there: skips that aren't expected, and with no_changes=1 every change.
+unwanted_lines() {
+    local file="$1" no_changes="$2" line title expected
+    while IFS= read -r line; do
+        case "$line" in
+            'changed  '*) ((no_changes)) || continue ;;
+            'skipped  '*)
+                title="${line:9:20}"
+                title="${title%"${title##*[! ]}"}"
+                for expected in "${expected_skips[@]}"; do
+                    [[ $title == "$expected" ]] && continue 2
+                done
+                ;;
+            *) continue ;;
+        esac
+        printf '%s\n' "$line"
+    done <"$file"
 }
 
 status=0
-print_step "First run (output: $log_file)"
-apply_in_container || status=$?
+problems=()
+print_step "First run (output: $log_base-run1.log)"
+apply_in_container "$log_base-run1.log" || status=$?
+mapfile -t -O "${#problems[@]}" problems < <(unwanted_lines "$log_base-run1.log" 0 | sed 's/^/first run:  /')
 
 if ((status == 0)); then
-    print_step "Second run: should change nothing"
-    apply_in_container || status=$?
+    print_step "Second run: should change nothing (output: $log_base-run2.log)"
+    apply_in_container "$log_base-run2.log" || status=$?
+    mapfile -t -O "${#problems[@]}" problems < <(unwanted_lines "$log_base-run2.log" 1 | sed 's/^/second run: /')
 fi
 
 # apply's own logs (one folder per run, a log per step), for reading what went wrong.
 mkdir -p "$logs_dir"
 docker cp "$container:/home/$user/.local/state/dotfiles/runs/." "$logs_dir" >/dev/null 2>&1 || true
 
-if ((status == 0)); then
-    print_step "apply ran twice on a fresh $machine_type; step logs: $logs_dir"
-else
+if ((${#problems[@]})); then
+    print_error "Unexpected skips, or changes in the second run:"
+    printf '    %s\n' "${problems[@]}" >&2
+fi
+if ((status)); then
     print_error "apply failed on a fresh $machine_type ($status); step logs: $logs_dir"
+elif ((${#problems[@]})); then
+    status=1
+    print_error "The test failed on a fresh $machine_type; step logs: $logs_dir"
+else
+    print_step "Fresh $machine_type passed: no step failed, the second run changed nothing, only expected skips; step logs: $logs_dir"
 fi
 
 exit "$status"

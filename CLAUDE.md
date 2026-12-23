@@ -78,7 +78,8 @@ short terminals. Ctrl-C sends INT, then TERM, to the running step's process tree
 
 - `bash -n` and `shellcheck -s bash -x --exclude=SC1091,SC2034,SC2154` on touched files.
 - `test/fresh-install [--desktop]`: runs apply twice in a fresh CachyOS container (unattended, seeded
-  `.prefs`); the second run must change nothing. Step logs are copied to
+  `.prefs`). Fails when a step fails, the second run changes anything, or a step is skipped that isn't in
+  the script's `expected_skips`. Step logs are copied to
   `~/.local/state/dotfiles-fresh-install/`. It can't test the desktop session or hardware.
 - `test/vm [--snapshot|--reset|--delete]`: a quickemu CachyOS VM (SDL window, VirGL) for the whole flow by
   hand; config in `~/.local/share/dotfiles-vm/`. It uses the real NAS, GitHub, Proton Pass and Claude.
