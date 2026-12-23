@@ -37,7 +37,7 @@ repo_and_aur=(
     vscode-json-languageserver cspell-lsp shellcheck python-pytest qt5-tools luarocks
     lua-language-server docker docker-buildx docker-compose clang rustup rust-analyzer codelldb-bin
     android-tools cargo-ndk sway wtype quickemu diesel-cli
-    ruff stylua luacheck biome cargo-nextest cargo-llvm-cov xorg-server-xvfb
+    ruff stylua luacheck busted lua52-busted lua52-luacov biome cargo-nextest cargo-llvm-cov xorg-server-xvfb
 )
 
 desktop_only=(openrgb)
