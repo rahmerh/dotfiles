@@ -1,0 +1,118 @@
+#!/usr/bin/env bash
+# Runs a command with an Android emulator of its own, without a window, that's gone when the command ends:
+#
+#   with-emulator <command> [argument...]
+#
+# As many can run at once as the computer has room for (about 3 GB and 4 cores each). The command gets
+# ANDROID_SERIAL and ANDROID_ADB_SERVER_PORT, so a plain `adb` in it reaches this emulator and nothing else:
+# not a phone, the emulator with a window, nor another run's. Gradle's connectedAndroidTest only knows the
+# standard adb server, so install the APKs and use `adb shell am instrument` instead.
+# Exits with the command's own code, or 125 when the emulator didn't start.
+set -euo pipefail
+
+fail() {
+  echo "with-emulator: $*" >&2
+  exit 125
+}
+
+[ $# -gt 0 ] || fail "usage: with-emulator <command> [argument...]"
+sdk=${ANDROID_HOME:-$HOME/Android/Sdk}
+image=system-images/android-36/default/x86_64/
+[ -x "$sdk/emulator/emulator" ] && [ -d "$sdk/$image" ] || fail "no emulator or $image in $sdk"
+export PATH=$sdk/platform-tools:$PATH
+
+# On disk: the emulator's data runs to gigabytes and /tmp is memory.
+mkdir -p "${XDG_CACHE_HOME:-$HOME/.cache}"
+work=$(mktemp -d "${XDG_CACHE_HOME:-$HOME/.cache}/with-emulator.XXXXXX")
+pids=()
+cleanup() {
+  local status=$? pid i
+  trap - EXIT INT TERM
+  [ "$status" -ne 125 ] || tail -n 20 "$work"/*.log >&2 2>/dev/null || true
+  # Last started, first stopped.
+  for ((i = ${#pids[@]} - 1; i >= 0; i--)); do
+    pid=${pids[i]}
+    kill "$pid" 2>/dev/null || continue
+    for _ in $(seq 150); do
+      kill -0 "$pid" 2>/dev/null || break
+      sleep 0.1
+    done
+    kill -9 "$pid" 2>/dev/null || true
+  done
+  # The emulator leaves its radio simulator running.
+  pid=$(sed -n 's/^pid=//p' "$work/run/netsim.ini" 2>/dev/null) && [ -n "$pid" ] && kill "$pid" 2>/dev/null
+  wait 2>/dev/null || true
+  rm -rf "$work"
+  exit "$status"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+# free_port <from> <step>: sets $port to the first with nothing on it or on the one after.
+free_port() {
+  local taken
+  taken=$(ss -ltnH | awk '{ sub(/.*:/, "", $4); print $4 }')
+  for ((port = $1; port < 65000; port += $2)); do
+    grep -qx -e "$port" -e "$((port + 1))" <<<"$taken" || return 0
+  done
+  fail "no free port"
+}
+
+# until_ok <seconds> <what> <pid> <command...>: waits until the command works, as long as pid lives.
+until_ok() {
+  local seconds=$1 what=$2 pid=$3 n
+  shift 3
+  for ((n = 0; n < seconds * 5; n++)); do
+    if "$@" >/dev/null 2>&1; then return; fi
+    kill -0 "$pid" 2>/dev/null || fail "$what stopped"
+    sleep 0.2
+  done
+  fail "$what isn't up after $seconds seconds"
+}
+
+# Two runs started together would pick the same ports: one at a time until both are taken.
+exec 9>"${XDG_RUNTIME_DIR:-/tmp}/with-emulator.lock"
+flock 9
+free_port 23000 2
+adb_port=$port
+# It looks for no emulators or phones of its own.
+export ANDROID_ADB_SERVER_PORT=$adb_port ADB_LOCAL_TRANSPORT_MAX_PORT=5553 ADB_MDNS_AUTO_CONNECT=0
+adb server nodaemon >"$work/adb.log" 2>&1 9>&- &
+pids+=($!)
+listening() { (: <"/dev/tcp/127.0.0.1/$1"); }
+until_ok 10 "the adb server" $! listening "$adb_port"
+
+mkdir -p "$work/avd/own.avd" "$work/run"
+printf '%s\n' "path=$work/avd/own.avd" target=android-36 >"$work/avd/own.ini"
+cat >"$work/avd/own.avd/config.ini" <<INI
+abi.type=x86_64
+disk.dataPartition.size=4G
+hw.camera.back=emulated
+hw.cpu.arch=x86_64
+hw.cpu.ncore=4
+hw.keyboard=no
+hw.lcd.density=420
+hw.lcd.height=2400
+hw.lcd.width=1080
+hw.ramSize=2048
+image.sysdir.1=$image
+tag.id=default
+INI
+# The emulator takes an even port and the one after it; adb servers look below 5586 by themselves.
+free_port 5600 2
+export ANDROID_SERIAL=emulator-$port
+# With a runtime folder of its own it doesn't share the radio simulator (netsimd) of another emulator: a
+# shared or left-over one gives no Wi-Fi. The host's GPU crashes it, so it draws in software.
+XDG_RUNTIME_DIR=$work/run ANDROID_AVD_HOME=$work/avd ANDROID_SDK_ROOT=$sdk "$sdk/emulator/emulator" -avd own \
+  -ports "$port,$((port + 1))" -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics \
+  -gpu swiftshader_indirect >"$work/emulator.log" 2>&1 9>&- &
+pids+=($!)
+until_ok 60 "the emulator" $! listening "$port"
+exec 9>&-
+booted() { [ "$(adb shell getprop sys.boot_completed)" = 1 ]; }
+until_ok 180 "the emulator" $! booted
+
+status=0
+"$@" || status=$?
+exit "$status"
