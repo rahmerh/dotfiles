@@ -50,14 +50,14 @@ with `script`), `login_on_terminal <service> <hint> <check...> -- <login...>` (t
 |---|---|
 | 10-packages | yay (from yay-bin), multilib, rustup with a default Rust stable (AUR builds need cargo), sway left off the login screen (`NoExtract`; it is only for the-sky's tests), repo + AUR packages (lists in the file; desktop/laptop extras); only missing ones unless `--upgrade` |
 | 12-toolchains | Rust nightly and components, cargo-only tools, uv Pythons, seconv |
-| 20-restore | once, if asked: pick a NAS backup and rsync it into `~` (secrets and `~/dotfiles` excluded) |
+| 20-restore | once, if asked: pick a NAS backup and rsync it into `~` (secrets, listed in `lib/secrets.sh`, and `~/dotfiles` excluded) |
 | 30-dotfiles | stow `home/` (folders linked whole into the repo made real folders first; real files and links stow doesn't own are replaced, a file's diff logged; never a repo file itself), stale links removed, yazi plugins |
 | 32-system-files | `system/<group>/<path>` → `/<path>` as root; daemon-reload, sysctl load |
 | 34-account | groups (plugdev docker libvirt input), bash as login shell |
 | 36-git | git identity only where git has none (asked; an existing ~/.gitconfig identity is never replaced), user.useConfigOnly, pull.rebase, dotfiles remote over SSH, `.githooks` |
 | 40-services | sddm (at boot) and its folder for the sky (`/var/lib/dotfiles/sddm`), docker, ufw, bluetooth (laptop), user timers, openrgb (desktop), NVIDIA docker runtime |
 | 42-firewall | ufw: deny in, allow out, deny routed, logging low, on |
-| 44-backups | if asked: NAS key, `/var/lib/backup-system/config`, backup timer + notifier |
+| 44-backups | if asked: NAS key, `/var/lib/backup-system/config`, backup timer + notifier; `lib/secrets.sh` stays out |
 | 50-proton-pass | login (desktop session only), SSH agent + sync timer |
 | 51-github | `gh auth login` in the browser, git over SSH (desktop session only); gh is for the API, not cloning |
 | 52-projects | link `~/projects/dotfiles` to this repo (an agora address), clone knowledge-hub and the-sky over SSH, their hooks, the-sky's bin links |

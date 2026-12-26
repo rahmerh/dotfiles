@@ -1,18 +1,12 @@
 title="Restore home"
 
 . "$REPO/lib/nas.sh"
+. "$REPO/lib/secrets.sh"
 
-# Never restored: secrets, which are set up one by one (knowledge-hub setup.md), and this repo.
+# Never restored: secrets and this repo.
 restore_excludes=(
+    "${home_secrets[@]}"
     /dotfiles/
-    "/.claude-auth*"
-    /.ssh/
-    /.gnupg/
-    /.password-store/
-    /.local/share/keyrings/
-    /.local/share/proton-pass-cli/
-    /.local/share/protonmail/
-    /.config/gh/
     "/projects/**/.env"
     "/projects/**/.env.*"
 )

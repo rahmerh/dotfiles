@@ -49,6 +49,13 @@ exit "${FAKE_RSYNC_EXIT:-$code}"
 EOF
 chmod +x /usr/local/bin/{sudo,ssh,rsync}
 
+# Written out here, not read from lib/secrets.sh, so a secret dropped from that list fails a test.
+secrets=(
+    .claude-auth/token .claude-auth.json .ssh/id_ed25519 .gnupg/key .password-store/bank.gpg
+    .local/share/keyrings/login.keyring .config/wireguard/home.conf .local/share/proton-pass-cli/session
+    .local/share/protonmail/vault .config/gh/hosts.yml
+)
+
 fresh_machine() {
     rm -rf "$nas_backups" "$backup_state"
     export HOME="$T/home" REPO="$T/repo"
@@ -108,20 +115,18 @@ test_restore_that_breaks_off_fails_and_stays_pending() {
 
 test_restore_leaves_secrets_and_this_repo_on_the_nas() {
     # Arrange
-    local secret secrets=(
-        dotfiles/apply .claude-auth/token .claude-auth.json .ssh/id_ed25519 .gnupg/key .password-store/bank.gpg
-        .local/share/keyrings/login.keyring .local/share/proton-pass-cli/session .local/share/protonmail/vault
-        .config/gh/hosts.yml projects/app/.env projects/app/deep/.env projects/app/.env.production
+    local secret left_out=(
+        "${secrets[@]}" dotfiles/apply projects/app/.env projects/app/deep/.env projects/app/.env.production
     )
     set_pref backup_restore=pending
-    for secret in "${secrets[@]}"; do write "$nas_backups/old-pc/$secret"; done
+    for secret in "${left_out[@]}"; do write "$nas_backups/old-pc/$secret"; done
     write "$nas_backups/old-pc/projects/app/main.c"
     # Act
     run_step 20-restore
     # Assert
     step_succeeded
     exists "$HOME/projects/app/main.c"
-    for secret in "${secrets[@]}"; do missing "$HOME/$secret"; done
+    for secret in "${left_out[@]}"; do missing "$HOME/$secret"; done
 }
 
 test_restore_leaves_out_what_was_picked() {
@@ -177,6 +182,20 @@ test_backups_refuse_to_switch_on_while_a_restore_is_pending() {
     step_failed
     reported fail "restore from the NAS hasn't finished"
     missing "$backup_state/config"
+}
+
+test_backup_leaves_out_secrets() {
+    # Arrange
+    local secret
+    for secret in "${secrets[@]}"; do write "$HOME/$secret"; done
+    write "$HOME/.config/app/settings"
+    run_step 44-backups
+    step_succeeded
+    # Act
+    backup_system
+    # Assert
+    exists "$nas_backups/this-machine/.config/app/settings"
+    for secret in "${secrets[@]}"; do missing "$nas_backups/this-machine/$secret"; done
 }
 
 test_backup_with_the_written_config_leaves_out_every_exclude() {

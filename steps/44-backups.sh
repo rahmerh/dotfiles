@@ -1,17 +1,19 @@
 title="Backups"
 
 . "$REPO/lib/nas.sh"
+. "$REPO/lib/secrets.sh"
 
 # Each machine mirrors into its own folder: the backup runs with --delete, so two machines sharing
 # one folder would wipe each other's backup.
 # Left out: caches, things that come back by themselves (projects from git, Steam games, toolchains)
 # and secrets.
 backup_excludes=(
-    /.cache /.local/share/Trash /projects /.local/share/Steam /.claude-auth /.rustup/toolchains
+    "${home_secrets[@]}"
+    /.cache /.local/share/Trash /projects /.local/share/Steam /.rustup/toolchains
     /.dotnet/tools /.nuget/packages /.local/share/imagegen/models /.config/.android/avd /Android/Sdk
     /.local/share/PrismLauncher/assets /.local/share/PrismLauncher/libraries
-    /.local/share/PrismLauncher/java /.config/chromium-headless /.local/share/protonmail
-    /.local/share/proton-pass-cli /.config/gh "/.claude/projects/*/*.jsonl"
+    /.local/share/PrismLauncher/java /.config/chromium-headless
+    "/.claude/projects/*/*.jsonl"
     "/.claude/projects/*/*-*-*-*-*/"
 )
 
