@@ -53,7 +53,7 @@ with `script`), `login_on_terminal <service> <hint> <check...> -- <login...>` (t
 | 20-restore | once, if asked: pick a NAS backup and rsync it into `~` (secrets, listed in `lib/secrets.sh`, and `~/dotfiles` excluded) |
 | 30-dotfiles | stow `home/` (folders linked whole into the repo made real folders first; real files and links stow doesn't own are replaced, a file's diff logged; never a repo file itself), stale links removed, yazi plugins |
 | 32-system-files | `system/<group>/<path>` → `/<path>` as root; daemon-reload, sysctl load |
-| 34-account | groups (plugdev docker libvirt input), bash as login shell |
+| 34-account | groups (plugdev docker libvirt; not `input`, which lets any program read every key), bash as login shell |
 | 36-git | git identity only where git has none (asked; an existing ~/.gitconfig identity is never replaced), user.useConfigOnly, pull.rebase, dotfiles remote over SSH, `.githooks` |
 | 40-services | sddm (at boot) and its folder for the sky (`/var/lib/dotfiles/sddm`), docker, ufw, bluetooth (laptop), user timers, openrgb (desktop), NVIDIA docker runtime |
 | 42-firewall | ufw: deny in, allow out, deny routed, logging low, on |

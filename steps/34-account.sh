@@ -1,6 +1,6 @@
 title="Account"
 
-groups=(plugdev docker libvirt input)
+groups=(plugdev docker libvirt)
 
 run() {
     local group bash_path shell added=()
