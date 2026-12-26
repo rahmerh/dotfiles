@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Starts Claude Code on the processor's efficiency cores only. Everything a session runs (builds, tests, subagents)
+# inherits that, and tools that ask how many cores there are get the smaller number, so any number of sessions
+# together leave the fast cores free. On a processor where those are fewer than half, or that has none, it starts
+# Claude as usual. Containers don't inherit it: Docker's own service starts them.
+set -euo pipefail
+
+claude=/usr/bin/claude
+cores=/sys/devices/cpu_atom/cpus
+
+if [ -r "$cores" ]; then
+  list=$(<"$cores")
+  if efficient=$(taskset -c "$list" nproc 2>/dev/null) && ((efficient * 2 >= $(nproc --all))); then
+    exec taskset -c "$list" "$claude" "$@"
+  fi
+fi
+exec "$claude" "$@"
