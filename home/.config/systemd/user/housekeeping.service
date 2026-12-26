@@ -1,5 +1,5 @@
 [Unit]
-Description=Daily housekeeping: prune the trash and stale yay build directories
+Description=Daily housekeeping: prune the trash, large Rust build folders and stale yay build directories
 
 [Service]
 Type=oneshot

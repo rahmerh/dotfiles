@@ -2,6 +2,7 @@
 
 # Daily cleanup, run by housekeeping.timer:
 # - trash-prune: wipes old trash and caps its size;
+# - build-prune: empties Rust build folders in ~/projects that grew too large;
 # - yay build directories in ~/.cache/yay for packages that are no longer installed go to the trash
 #   (trash-prune wipes them a week later).
 # Pacman's own cache is pruned by the system paccache.timer (needs root). Orphan packages are never
@@ -11,6 +12,7 @@ set -uo pipefail
 shopt -s nullglob
 
 "$HOME/.local/bin/trash-prune" || echo "housekeeping: trash-prune failed (exit $?)" >&2
+"$HOME/.local/bin/build-prune" || echo "housekeeping: build-prune failed (exit $?)" >&2
 
 yay_cache="${XDG_CACHE_HOME:-$HOME/.cache}/yay"
 for dir in "$yay_cache"/*/; do

@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+
+# Keeps Rust build folders from filling the disk: cargo never removes the output of older builds. Run daily by
+# housekeeping (housekeeping.timer): empties each `target` next to a Cargo.toml under PROJECTS_DIR (default
+# ~/projects) that is over BUILD_MAX_GB (default 50), with `cargo clean`. The next build there starts from scratch.
+# A folder that is being built in, or has a program running from it, is left for the next day.
+
+set -euo pipefail
+
+projects="$(realpath -- "${PROJECTS_DIR:-$HOME/projects}")"
+limit=$((${BUILD_MAX_GB:-50} * 1024 * 1024))
+
+# Whether a cargo or rustc works in the crate's repository, or a program runs from the build folder.
+in_use() {
+    local target="$1" root proc exe cwd
+    root=$(git -C "${target%/target}" rev-parse --show-toplevel 2>/dev/null) || root="${target%/target}"
+    for proc in /proc/[0-9]*; do
+        exe=$(readlink "$proc/exe" 2>/dev/null) || continue
+        [[ "$exe" == "$target"/* ]] && return 0
+        [[ "${exe##*/}" == cargo* || "${exe##*/}" == rustc* ]] || continue
+        cwd=$(readlink "$proc/cwd" 2>/dev/null) || continue
+        [[ "$cwd/" == "$root"/* ]] && return 0
+    done
+    return 1
+}
+
+failed=0
+while IFS= read -r -d '' target; do
+    crate="${target%/target}"
+    [[ -f "$crate/Cargo.toml" ]] || continue
+    size=$(du -sk -- "$target" 2>/dev/null | cut -f1) || true
+    ((${size:-0} > limit)) || continue
+    if in_use "$target"; then
+        echo "build-prune: $target is in use, left for the next run"
+        continue
+    fi
+    if (cd "$crate" && env -u CARGO_TARGET_DIR cargo clean -q); then
+        echo "build-prune: emptied $target ($((size / 1024 / 1024)) GB)"
+    else
+        echo "build-prune: could not empty $target" >&2
+        failed=1
+    fi
+done < <(find "$projects" \( -name node_modules -o -name .git \) -prune -o -type d -name target -print0 -prune)
+exit "$failed"
