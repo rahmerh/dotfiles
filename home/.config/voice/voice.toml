@@ -1,4 +1,4 @@
-# Bas's voice: the one voice local programs speak with (greeter, agents' "notify me when done", ...).
+# Bas's voice: the one voice local programs speak with (agents' "notify me when done", ...).
 # Only voiced (~/projects/voice, the daemon behind `say`) reads this file and talks to Chatterbox. Every program
 # that speaks calls `say` (or `say --out file.wav` to get the audio); none talk to Chatterbox or read this file.
 
