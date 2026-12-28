@@ -29,7 +29,7 @@ repo_and_aur=(
 
     # Fonts
     ttf-jetbrains-mono-nerd ttf-cascadia-code-nerd otf-cormorant otf-monaspace-nerd otf-libertinus
-    ttf-ibm-plex ttf-overpass
+    ttf-ibm-plex ttf-overpass otf-commit-mono-nerd
 
     # Development
     claude-code uv bun go bash-language-server shfmt typescript typescript-language-server
