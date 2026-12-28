@@ -5,6 +5,7 @@ repo_and_aur=(
     # Shell and CLI tools
     neovim kitty bat eza fzf fd ripgrep jq stow tealdeer fastfetch yazi lazygit lazydocker httpie
     lazysql systemctl-tui proton-pass-cli-bin gamemode zoxide mcfly tree-sitter-cli cargo-edit github-cli
+    sax
 
     # System
     base-devel git openssh curl rsync pv gnupg wireguard-tools ufw trash-cli dtach jmtpfs cifs-utils
