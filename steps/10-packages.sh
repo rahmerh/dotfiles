@@ -13,7 +13,7 @@ repo_and_aur=(
 
     # Media and files
     7zip imagemagick ffmpeg bc pastel xmlstarlet wl-clipboard wf-recorder wl-mirror
-    pipewire-pulse wireplumber wiremix playerctl libnotify mpv
+    pipewire-pulse wireplumber wiremix playerctl libnotify mpv yt-dlp
 
     # Apps
     firefox feh nvidia-container-toolkit pinta protonmail-bridge ripdrag spotify zsa-keymapp-bin
@@ -39,7 +39,7 @@ repo_and_aur=(
     lua-language-server docker docker-buildx docker-compose clang rustup rust-analyzer codelldb-bin
     android-tools cargo-ndk sway wtype quickemu diesel-cli
     ruff stylua luacheck busted lua52-busted lua52-luacov biome cargo-nextest cargo-llvm-cov xorg-server-xvfb
-    osv-scanner gitleaks
+    osv-scanner gitleaks geckodriver
 )
 
 desktop_only=(openrgb)
