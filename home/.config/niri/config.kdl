@@ -168,6 +168,17 @@ window-rule {
     default-floating-position x=100 y=0 relative-to="right"
 }
 
+// offtube's player (~/projects/offtube): only the video. Its size and place after the first time are its own doing.
+window-rule {
+    match app-id="^offtube$"
+    open-floating true
+    open-focused false
+    default-floating-position x=28 y=28 relative-to="bottom-right"
+    focus-ring { off; }
+    border { off; }
+    shadow { off; }
+}
+
 // Android emulator: its side toolbar is a separate floating window that opens mid-screen; park it in the corner.
 window-rule {
     match app-id="^Emulator$" title="^Emulator$"
