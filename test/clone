@@ -31,7 +31,7 @@ not_cloned() {
     if grep -F "cloned" "$STEP_STATUS"; then die "the step should not have reported a clone"; fi
 }
 
-test_failed_clone_in_a_condition_takes_the_error_branch() {
+test_firefox_without_access_to_the_nas_finishes_with_a_note_about_the_theme() {
     # Act
     run_step 60-firefox
     # Assert
@@ -41,7 +41,7 @@ test_failed_clone_in_a_condition_takes_the_error_branch() {
     missing "$HOME/projects/velo"
 }
 
-test_failed_clone_as_a_plain_command_fails_the_step() {
+test_projects_step_fails_when_a_repo_cannot_be_cloned() {
     # Act
     run_step 52-projects
     # Assert
