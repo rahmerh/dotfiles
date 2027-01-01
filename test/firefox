@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+
+# Tests which Firefox profile the Firefox step (steps/60-firefox.sh) writes its settings to, with made-up
+# profiles in temp folders. Firefox isn't started.
+#
+#   test/firefox [word...]    all tests, or those whose name contains a word
+
+set -uo pipefail
+
+. "$(dirname -- "${BASH_SOURCE[0]}")/lib.sh"
+
+fresh_machine() {
+    export HOME="$T/home" REPO="$T/repo"
+    firefox="$HOME/.config/mozilla/firefox"
+    mkdir -p "$HOME" "$REPO"
+    ln -s "$SOURCE_DIR/lib" "$REPO/lib"
+    write "$REPO/.prefs" "firefox_homepage_url=https://start.example.invalid/"
+}
+
+# shellcheck disable=SC2329 # called by run_step and the step
+fake_outside() {
+    policies() { :; }
+    theme() { :; }
+}
+
+# two_profiles: profiles.ini marks the second one, "marked", as the default. That one has no prefs.js, so
+# looking for a used profile would find the other.
+two_profiles() {
+    write "$firefox/aaaa.release/prefs.js"
+    write "$firefox/bbbb.marked/times.json"
+    write "$firefox/profiles.ini" "[Profile1]
+Name=release
+IsRelative=1
+Path=aaaa.release
+
+[Profile0]
+Name=marked
+IsRelative=1
+Path=bbbb.marked
+Default=1
+
+[General]
+StartWithLastProfile=1
+Version=2"
+}
+
+has_pref() { grep -qxF -- "user_pref($2);" "$1" || die "no $2 in $1"; }
+
+test_settings_go_to_the_profile_this_firefox_install_starts_with() {
+    # Arrange
+    two_profiles
+    write "$firefox/installs.ini" "[4F96D1932A9F858E]
+Default=aaaa.release
+Locked=1"
+    # Act
+    run_step 60-firefox
+    # Assert
+    step_succeeded
+    has_pref "$firefox/aaaa.release/user.js" '"browser.startup.homepage", "https://start.example.invalid/"'
+    has_pref "$firefox/aaaa.release/user.js" '"signon.rememberSignons", false'
+    missing "$firefox/bbbb.marked/user.js"
+}
+
+test_without_an_install_default_settings_go_to_the_profile_marked_default() {
+    # Arrange
+    two_profiles
+    # Act
+    run_step 60-firefox
+    # Assert
+    step_succeeded
+    exists "$firefox/bbbb.marked/user.js"
+    missing "$firefox/aaaa.release/user.js"
+}
+
+test_without_any_default_settings_go_to_the_only_profile() {
+    # Arrange: in the other folder Firefox may use, next to one that isn't a profile
+    firefox="$HOME/.mozilla/firefox"
+    write "$firefox/Crash Reports/InstallTime"
+    write "$firefox/cccc.only/prefs.js"
+    # Act
+    run_step 60-firefox
+    # Assert
+    step_succeeded
+    exists "$firefox/cccc.only/user.js"
+    missing "$firefox/Crash Reports/user.js"
+}
+
+test_firefox_that_was_never_opened_gets_a_note_and_no_settings() {
+    # Act
+    run_step 60-firefox
+    # Assert
+    step_succeeded
+    reported note "Open Firefox once"
+    not_reported change
+    is_equal "$(find "$HOME" -name user.js)" ''
+}
+
+run_tests "$@"

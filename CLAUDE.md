@@ -83,6 +83,7 @@ short terminals. Ctrl-C sends INT, then TERM, to the running step's process tree
   `~/.local/state/dotfiles-fresh-install/`. It can't test the desktop session or hardware.
 - `test/dotfiles`: the Dotfiles step on homes that already have files (temp folders, real stow). Seconds.
 - `test/clone`: a failed or working `clone`, through the Projects and Firefox steps (temp folders, real git). Seconds.
+- `test/firefox`: which profile the Firefox step writes its settings to (made-up profiles in temp folders). Seconds.
 - `test/machine-setup`: the Machine setup step with a fake Claude: its notes, and a failed run that stays pending
   (temp folders). Seconds.
 - `test/backups`: restore, the Backups step and `backup-system` in a container without a network, the NAS a

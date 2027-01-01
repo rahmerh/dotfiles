@@ -1,4 +1,4 @@
-# Shared by the step tests (test/backups, test/clone, test/dotfiles, test/machine-setup). Each test is a
+# Shared by the step tests (test/backups, test/clone, test/dotfiles, test/firefox, test/machine-setup). Each test is a
 # function test_<what happens>, run in its own subshell with a fresh temp folder $T. A test script defines
 # fresh_machine (sets HOME, REPO and the rest up in $T) and may define fake_outside (replaces what a step
 # reaches outside the test).
