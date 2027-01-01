@@ -1,7 +1,7 @@
 title="Toolchains"
 
 # Cargo tools that Arch doesn't package.
-cargo_tools=(gpu-usage-waybar sax reel-tui)
+cargo_tools=(gpu-usage-waybar reel-tui)
 cargo_git_tools=(tuxedo=https://github.com/webstonehq/tuxedo)
 
 python_versions=(3.12 3.13)
