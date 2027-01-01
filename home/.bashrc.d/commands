@@ -117,4 +117,6 @@ why() {
 alias lo='eza -lah --icons=always --group-directories-first --git --total-size'
 alias cat='bat'
 alias lg='lazygit'
+# Proton Mail Bridge signs its own certificate: only aerc trusts it, not the whole system.
+alias aerc='SSL_CERT_DIR=~/.config/aerc/certs aerc'
 alias v='nvim'
