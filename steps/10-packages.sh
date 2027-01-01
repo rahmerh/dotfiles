@@ -16,7 +16,7 @@ repo_and_aur=(
     pipewire-pulse wireplumber wiremix playerctl libnotify mpv yt-dlp
 
     # Apps
-    firefox feh nvidia-container-toolkit pinta protonmail-bridge aerc w3m ripdrag spotify zsa-keymapp-bin
+    firefox feh nvidia-container-toolkit pinta protonmail-bridge ripdrag spotify zsa-keymapp-bin
     discord steam winetricks bubblewrap teamspeak
 
     # Window manager and login
