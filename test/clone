@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+
+# Tests what a step does when a repo can't be cloned: clone() in lib/step.sh through the steps that call it,
+# in temp folders. Real git; the addresses point at folders in the temp folder, so nothing reaches the network.
+#
+#   test/clone [word...]    all tests, or those whose name contains a word
+
+set -uo pipefail
+
+. "$(dirname -- "${BASH_SOURCE[0]}")/lib.sh"
+
+fresh_machine() {
+    export HOME="$T/home" REPO="$T/repo"
+    export GIT_CONFIG_GLOBAL="$HOME/.gitconfig" GIT_CONFIG_NOSYSTEM=1
+    mkdir -p "$HOME" "$REPO"
+    ln -s "$SOURCE_DIR/lib" "$REPO/lib"
+    write "$REPO/.prefs" "firefox_homepage_url=about:home"
+    write "$HOME/profile/prefs.js"
+    git config --global "url.$T/github/.insteadOf" git@github.com:
+}
+
+# shellcheck disable=SC2329,SC2034 # called by run_step and the steps; velo_repo is the Firefox step's
+fake_outside() {
+    has_github_ssh() { :; }
+    policies() { :; }
+    profile_dir() { printf '%s' "$HOME/profile"; }
+    velo_repo="$T/nas/velo.git"
+}
+
+not_cloned() {
+    if grep -F "cloned" "$STEP_STATUS"; then die "the step should not have reported a clone"; fi
+}
+
+test_failed_clone_in_a_condition_takes_the_error_branch() {
+    # Act
+    run_step 60-firefox
+    # Assert
+    step_succeeded
+    reported note "Velo theme not installed: no SSH access to the NAS yet"
+    not_cloned
+    missing "$HOME/projects/velo"
+}
+
+test_failed_clone_as_a_plain_command_fails_the_step() {
+    # Act
+    run_step 52-projects
+    # Assert
+    step_failed
+    reported fail "'git clone"
+    not_cloned
+    missing "$HOME/projects/knowledge-hub"
+}
+
+test_clone_that_works_is_reported() {
+    # Arrange
+    git init --quiet --bare "$T/github/rahmerh/knowledge-hub.git"
+    # Act
+    run_step 52-projects
+    # Assert
+    reported change "cloned ~/projects/knowledge-hub"
+    exists "$HOME/projects/knowledge-hub/.git"
+}
+
+run_tests "$@"

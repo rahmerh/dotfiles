@@ -3,6 +3,8 @@
 #
 # Environment from apply: REPO, MACHINE (desktop|laptop), UPGRADE (0|1), STATE_DIR,
 # STEP_STATUS (the step's status file), STEP_LOG, STEP_NAME, DOTFILES_TTY (1 when a person is at a terminal).
+#
+# errexit is off inside a helper called as a condition (`if ! clone ...`): one used that way must return its own errors.
 
 CHANGES=0
 
@@ -222,8 +224,7 @@ link() {
 clone() {
     [[ -d $2/.git ]] && return 0
     say "Cloning ${2/#$HOME/\~}"
-    git clone "$1" "$2"
-    changed "cloned ${2/#$HOME/\~}"
+    git clone "$1" "$2" && changed "cloned ${2/#$HOME/\~}"
 }
 
 has_github_ssh() {
