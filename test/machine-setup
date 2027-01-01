@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+
+# Tests the Machine setup step (steps/54-machine-setup.sh): what it makes of Claude's answer, in temp folders.
+# Claude is a fake that prints the stream a test gives it, so no login or network is needed.
+#
+#   test/machine-setup [word...]    all tests, or those whose name contains a word
+
+set -uo pipefail
+
+. "$(dirname -- "${BASH_SOURCE[0]}")/lib.sh"
+
+fresh_machine() {
+    export HOME="$T/home" REPO="$T/repo" RUN_DIR="$T/run" PATH="$T/bin:$PATH"
+    mkdir -p "$HOME" "$REPO" "$RUN_DIR" "$T/bin"
+    ln -s "$SOURCE_DIR/lib" "$REPO/lib"
+    write "$REPO/.prefs" "machine_setup=pending"
+    write "$HOME/projects/knowledge-hub/setup.md"
+    # shellcheck disable=SC2016 # backticks are literal
+    write "$HOME/projects/knowledge-hub/map/projects.md" '# Projects
+
+| Project | What it is |
+|---|---|
+| `bakery` | Made up |
+| `knowledge-hub` | The hub |
+| `lighthouse` | Made up |
+| `the-sky` | The desktop |
+| `windmill` | Made up |'
+    picked=''
+    claude_answers 0 </dev/null
+}
+
+# shellcheck disable=SC2329 # called by run_step and the step
+fake_outside() {
+    claude_logged_in() { :; }
+    terminal_begin() { :; }
+    terminal_end() { :; }
+    ui_pick_many() {
+        shift
+        printf '%s\n' "$@" >"$T/offered"
+        REPLY=$picked
+    }
+}
+
+# claude_answers <exit code>: puts a fake claude on the PATH that saves its arguments in $T/claude-args,
+# prints the stream given on stdin and exits with the code.
+claude_answers() {
+    cat >"$T/stream"
+    cat >"$T/bin/claude" <<EOF
+#!/bin/bash
+printf '%s\n' "\$@" >"$T/claude-args"
+cat "$T/stream"
+exit $1
+EOF
+    chmod +x "$T/bin/claude"
+}
+
+test_finished_setup_passes_on_claudes_notes_and_is_not_offered_again() {
+    # Arrange
+    claude_answers 0 <<'EOF'
+{"type":"assistant","message":{"content":[{"type":"text","text":"Reading setup.md"}]}}
+{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"ls"}}]}}
+{"type":"result","subtype":"success","is_error":false,"result":"NOTE: copy the wireguard key\nAll other steps went well.\nNOTE: log in to the registry"}
+EOF
+    # Act
+    run_step 54-machine-setup
+    # Assert
+    step_succeeded
+    is_equal "$(grep -P '^note\t' "$STEP_STATUS")" \
+        $'note\tcopy the wireguard key\nnote\tlog in to the registry'
+    has_content "$REPO/.prefs" "machine_setup=done"
+}
+
+test_setup_that_claude_reports_as_failed_fails_and_stays_pending() {
+    # Arrange
+    claude_answers 0 <<'EOF'
+{"type":"assistant","message":{"content":[{"type":"text","text":"Reading setup.md"}]}}
+{"type":"result","subtype":"success","is_error":true,"result":"API Error: overloaded"}
+EOF
+    # Act
+    run_step 54-machine-setup
+    # Assert
+    step_failed
+    reported fail "API Error: overloaded"
+    has_content "$REPO/.prefs" "machine_setup=pending"
+}
+
+test_setup_that_breaks_off_without_a_result_fails_and_stays_pending() {
+    # Arrange
+    claude_answers 0 <<'EOF'
+{"type":"assistant","message":{"content":[{"type":"text","text":"Reading setup.md"}]}}
+EOF
+    # Act
+    run_step 54-machine-setup
+    # Assert
+    step_failed
+    reported fail "Claude gave no result"
+    has_content "$REPO/.prefs" "machine_setup=pending"
+}
+
+test_projects_left_out_are_named_to_claude_and_the_ones_apply_clones_are_not_offered() {
+    # Arrange
+    picked=$'bakery\nwindmill'
+    claude_answers 0 <<'EOF'
+{"type":"result","subtype":"success","is_error":false,"result":"NOTE: nothing left"}
+EOF
+    # Act
+    run_step 54-machine-setup
+    # Assert
+    step_succeeded
+    has_content "$T/offered" $'bakery\nlighthouse\nwindmill'
+    grep -qxF -- "- Projects to leave out: bakery, windmill." "$T/claude-args" \
+        || die "the projects to leave out are not in: $(<"$T/claude-args")"
+}
+
+run_tests "$@"

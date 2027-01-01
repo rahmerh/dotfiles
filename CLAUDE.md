@@ -83,8 +83,11 @@ short terminals. Ctrl-C sends INT, then TERM, to the running step's process tree
   `~/.local/state/dotfiles-fresh-install/`. It can't test the desktop session or hardware.
 - `test/dotfiles`: the Dotfiles step on homes that already have files (temp folders, real stow). Seconds.
 - `test/clone`: a failed or working `clone`, through the Projects and Firefox steps (temp folders, real git). Seconds.
+- `test/machine-setup`: the Machine setup step with a fake Claude: its notes, and a failed run that stays pending
+  (temp folders). Seconds.
 - `test/backups`: restore, the Backups step and `backup-system` in a container without a network, the NAS a
-  folder in it. Seconds. These three take words to pick tests by name and share `test/lib.sh`; run the one whose step
+  folder in it. Seconds.
+- The ones that take seconds take words to pick tests by name and share `test/lib.sh`; run the one whose step
   (or `lib/step.sh`) you touch.
 - `test/vm [--snapshot|--reset|--delete]`: a quickemu CachyOS VM (SDL window, VirGL) for the whole flow by
   hand; config in `~/.local/share/dotfiles-vm/`. It uses the real NAS, GitHub, Proton Pass and Claude.
