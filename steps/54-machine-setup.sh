@@ -64,8 +64,10 @@ with 'NOTE: '."
 }
 
 # claude_setup <prompt>: runs Claude headless in the hub. The raw stream is kept next to the log; the
-# log and the panel get one line per message and tool call.
+# log and the panel get one line per message and tool call. Tracing is off (live runs this in a subshell):
+# the last line is the reason the step gives when it fails.
 claude_setup() {
+    { set +x; } 2>/dev/null
     local stream="$RUN_DIR/54-machine-setup.jsonl" code=0 error
 
     (cd "$hub" && claude -p "$1" \
