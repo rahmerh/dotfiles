@@ -63,7 +63,7 @@ with `script`), `login_on_terminal <service> <hint> <check...> -- <login...>` (t
 | 52-projects | link `~/projects/dotfiles` to this repo (an agora address), clone knowledge-hub and the-sky over SSH, their hooks, the-sky's bin links |
 | 53-claude | `claude auth login` in the browser (desktop session only) |
 | 54-machine-setup | once, if asked: `claude -p` runs the hub's `setup.md` headless (auto mode, no secrets), projects to leave out asked first; its `NOTE:` lines become notes, raw stream in `54-machine-setup.jsonl` in the run dir |
-| 60-firefox | policies (search, homepage, extensions), profile `user.js`, the Velo theme (`~/projects/velo`, cloned from the NAS; its `install.sh`), and once per Firefox version Velo's `test/check.sh` (a note when it fails) |
+| 60-firefox | policies (search, homepage, extensions), profile `user.js`, the Velo theme (`~/projects/velo`, cloned from the NAS; its `install.sh`), and once per Firefox version Velo's `test/check.sh` (a note when the look changed, another when a screenshot failed) |
 | 70-fonts, 74-desktop | fonts to `/usr/local/share/fonts`, gsettings |
 | 76-app-patches | Spotify and Proton Bridge tray icons (scripts in `system/app-patches`, re-run by pacman hooks) |
 
@@ -83,7 +83,8 @@ short terminals. Ctrl-C sends INT, then TERM, to the running step's process tree
   `~/.local/state/dotfiles-fresh-install/`. It can't test the desktop session or hardware.
 - `test/dotfiles`: the Dotfiles step on homes that already have files (temp folders, real stow). Seconds.
 - `test/clone`: a failed or working `clone`, through the Projects and Firefox steps (temp folders, real git). Seconds.
-- `test/firefox`: which profile the Firefox step writes its settings to (made-up profiles in temp folders). Seconds.
+- `test/firefox`: which profile the Firefox step writes its settings to, and its notes on the Velo check (made-up
+  profiles in temp folders). Seconds.
 - `test/machine-setup`: the Machine setup step with a fake Claude: its notes, and a failed run that stays pending
   (temp folders). Seconds.
 - `test/backups`: restore, the Backups step and `backup-system` in a container without a network, the NAS a

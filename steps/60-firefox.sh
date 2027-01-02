@@ -112,17 +112,18 @@ theme() {
 # Once per Firefox version: Velo's screenshots against the approved ones, so an update that breaks
 # the theme shows up.
 check_theme() {
-    local version out
+    local version out code=0
     version="$(firefox --version)"
     stamp_matches velo-check "$version" && return 0
     say "Checking the Velo theme on $version"
-    if out="$("$velo_dir/test/check.sh" 2>&1)"; then
-        printf '%s\n' "$out"
-        stamp_set velo-check "$version"
-    else
-        printf '%s\n' "$out"
-        note "Velo looks different on $version: ~/projects/velo/test/check.sh shows where (diff pictures in ~/projects/velo/.shots/check)"
-    fi
+    out="$("$velo_dir/test/check.sh" 2>&1)" || code=$?
+    printf '%s\n' "$out"
+    case $code in
+        0) stamp_set velo-check "$version" ;;
+        1) note "Velo looks different on $version: ~/projects/velo/test/check.sh shows where (diff pictures in ~/projects/velo/.shots/check)" ;;
+        # 2: a screenshot failed, so there may be no diff pictures.
+        *) note "Velo not fully checked on $version, a screenshot failed: ~/projects/velo/test/check.sh shows why" ;;
+    esac
 }
 
 run() {

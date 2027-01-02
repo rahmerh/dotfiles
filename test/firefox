@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
-# Tests which Firefox profile the Firefox step (steps/60-firefox.sh) writes its settings to, with made-up
-# profiles in temp folders. Firefox isn't started.
+# Tests which Firefox profile the Firefox step (steps/60-firefox.sh) writes its settings to, and what it notes
+# after Velo's check, with made-up profiles and a fake check in temp folders. Firefox isn't started.
 #
 #   test/firefox [word...]    all tests, or those whose name contains a word
 
@@ -20,7 +20,8 @@ fresh_machine() {
 # shellcheck disable=SC2329 # called by run_step and the step
 fake_outside() {
     policies() { :; }
-    theme() { :; }
+    firefox() { echo "Mozilla Firefox 150.0"; }
+    theme() { [[ ! -f $velo_dir/test/check.sh ]] || check_theme; }
 }
 
 # two_profiles: profiles.ini marks the second one, "marked", as the default. That one has no prefs.js, so
@@ -93,6 +94,49 @@ test_firefox_that_was_never_opened_gets_a_note_and_no_settings() {
     reported note "Open Firefox once"
     not_reported change
     is_equal "$(find "$HOME" -name user.js)" ''
+}
+
+# velo_check <exit code> <output>: a profile, and a Velo whose check ends like that.
+velo_check() {
+    write "$firefox/cccc.only/prefs.js"
+    write "$HOME/projects/velo/test/check.sh" "#!/usr/bin/env bash
+echo '$2'
+exit $1"
+    chmod +x "$HOME/projects/velo/test/check.sh"
+}
+
+test_velo_that_looks_the_same_gets_no_note_and_is_checked_once() {
+    # Arrange
+    velo_check 0 "line: same"
+    # Act
+    run_step 60-firefox
+    # Assert
+    step_succeeded
+    not_reported note
+    has_content "$STATE_DIR/stamps/velo-check" "Mozilla Firefox 150.0"
+}
+
+test_velo_that_changed_gets_a_note_and_is_checked_again() {
+    # Arrange
+    velo_check 1 "line: changed (900 pixels)"
+    # Act
+    run_step 60-firefox
+    # Assert
+    step_succeeded
+    reported note "Velo looks different on Mozilla Firefox 150.0"
+    missing "$STATE_DIR/stamps/velo-check"
+}
+
+test_velo_without_a_screenshot_gets_its_own_note_and_is_checked_again() {
+    # Arrange
+    velo_check 2 "line: no shot: no window"
+    # Act
+    run_step 60-firefox
+    # Assert
+    step_succeeded
+    reported note "a screenshot failed"
+    is_equal "$(grep -c "looks different" "$STEP_STATUS")" 0
+    missing "$STATE_DIR/stamps/velo-check"
 }
 
 run_tests "$@"
