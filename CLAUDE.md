@@ -88,6 +88,8 @@ short terminals. Ctrl-C sends INT, then TERM, to the running step's process tree
   (temp folders). Seconds.
 - `test/backups`: restore, the Backups step and `backup-system` in a container without a network, the NAS a
   folder in it. Seconds.
+- `test/xvfb-run`: what a program under the `xvfb-run` wrapper gets to see of the live desktop (real Xvfb, no
+  windows). Seconds.
 - The ones that take seconds take words to pick tests by name and share `test/lib.sh`; run the one whose step
   (or `lib/step.sh`) you touch.
 - `test/vm [--snapshot|--reset|--delete]`: a quickemu CachyOS VM (SDL window, VirGL) for the whole flow by
@@ -111,5 +113,9 @@ short terminals. Ctrl-C sends INT, then TERM, to the running step's process tree
 - AUR diffs aren't reviewed during a run (it must be hands-off); they're in the packages log.
 - Tray-icon patches are pacman hooks, so app updates don't undo them between runs.
 - Firefox extensions are installed by policy, so they work before a profile exists.
+- `home/.local/bin/xvfb-run` shadows the real one and takes Wayland out of the environment, so hidden windows stay
+  hidden. Not covered: `/usr/bin/xvfb-run` by full path, `Xvfb` started directly (it is only the server; the program
+  gets its environment from the caller, who unsets `WAYLAND_DISPLAY`), and systemd user
+  units that don't put `~/.local/bin` in PATH.
 
 See `docs/problems.md` for errors met before.

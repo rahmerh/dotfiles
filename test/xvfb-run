@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+
+# Tests that a program under home/.local/bin/xvfb-run can't reach the live desktop, by printing the environment it
+# gets from the real xvfb-run. Opens no windows.
+#
+#   test/xvfb-run [word...]    all tests, or those whose name contains a word
+
+set -uo pipefail
+
+. "$(dirname -- "${BASH_SOURCE[0]}")/lib.sh"
+
+fresh_machine() {
+    export PATH="$SOURCE_DIR/home/.local/bin:$PATH"
+    export DISPLAY=:live WAYLAND_DISPLAY=wayland-live WAYLAND_SOCKET=9 XDG_SESSION_TYPE=wayland
+    export GDK_BACKEND=wayland QT_QPA_PLATFORM=wayland
+}
+
+test_a_script_that_calls_xvfb_run_gets_only_the_hidden_display() {
+    # Arrange
+    # shellcheck disable=SC2016 # expands in the script
+    write "$T/script" 'xvfb-run -a env >"$1"'
+    # Act
+    bash "$T/script" "$T/env"
+    # Assert
+    is_equal "$(grep -E '^WAYLAND_' "$T/env")" ''
+    grep -qE '^DISPLAY=:[0-9]+$' "$T/env" || die "no hidden display: $(grep '^DISPLAY' "$T/env")"
+    is_equal "$(grep -E '^(XDG_SESSION_TYPE|GDK_BACKEND|QT_QPA_PLATFORM)=' "$T/env" | sort)" \
+        $'GDK_BACKEND=x11\nQT_QPA_PLATFORM=xcb\nXDG_SESSION_TYPE=x11'
+}
+
+test_arguments_and_the_exit_code_pass_through() {
+    # Arrange
+    local code=0
+    # Act
+    xvfb-run -a -s "-screen 0 800x600x24" bash -c 'printf "%s\n" "$1" >"$2"; exit 7' _ "two words" "$T/out" || code=$?
+    # Assert
+    is_equal "$code" 7
+    has_content "$T/out" "two words"
+}
+
+run_tests "$@"

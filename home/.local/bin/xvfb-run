@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# xvfb-run that really hides windows. The real one only replaces DISPLAY, so GTK, Qt and other programs that prefer
+# Wayland would still open on the live desktop. Comes before /usr/bin in PATH, so scripts get it too.
+set -euo pipefail
+
+unset WAYLAND_DISPLAY WAYLAND_SOCKET
+export XDG_SESSION_TYPE=x11 GDK_BACKEND=x11 QT_QPA_PLATFORM=xcb
+
+exec /usr/bin/xvfb-run "$@"
