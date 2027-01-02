@@ -27,7 +27,7 @@ run() {
     # Its Rust CLI, theme-picker, built again when a source is newer.
     if [[ ! -x $sky/bin/theme-picker ||
         -n $(find "$sky" -path "$sky/target" -prune -o \( -name '*.rs' -o -name Cargo.toml -o -name Cargo.lock \) -newer "$sky/bin/theme-picker" -print -quit) ]]; then
-        live make -C "$sky" build
+        live "$sky/bin/build"
         changed "the-sky's theme-picker built"
     fi
 }
