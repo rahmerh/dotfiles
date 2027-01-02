@@ -18,6 +18,11 @@ output "Dell Inc. DELL P2722HE 11CWDH3" {
     mode "1920x1080@60.00"
 }
 
+output "ASUSTek COMPUTER INC XG32UCWMG W3LMQS087504" {
+    scale 1.25
+    mode "3840x2160@240.016"
+}
+
 // The look (gaps, struts, focus ring, shadows, corners, unfocused opacity, blur, animations) is the
 // theme's own, from theme-picker (the include at the end); only behaviour lives here.
 layout {
